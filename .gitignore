@@ -1,0 +1,9 @@
+# Downloads and data that must not be shared. See DATA.md
+work/
+web/local/
+
+__pycache__/
+.venv/
+node_modules/
+tests/shots/
+.DS_Store

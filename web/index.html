@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Eko in motion</title>
+<meta name="claude:search" content="A 3D map of Lagos public transport where danfos, minibuses, ferries and Blue and Red Line trains move along their real routes at estimated times. Search a route, stop or landmark, ride along with a vehicle, see departures, and scrub the clock through the day. Hand-modelled landmarks such as the National Arts Theatre and Lekki-Ikoyi Link Bridge, with a landmark tour. Hundreds of thousands of 3D buildings on satellite ground, teal lagoon, danfo yellow controls. A transit map, train tracker or city simulation.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Danfo&family=Barlow:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="gl" tabindex="0" aria-label="3D map of Lagos. Drag to move, scroll to zoom, right-drag to turn."></canvas>
+<div id="labels" aria-hidden="true"></div>
+
+<header>
+  <div id="brand"><h1>Eko in motion</h1><p>Lagos transport by timetable, not live</p></div>
+  <div id="find">
+    <input id="q" type="search" placeholder="Search a route, stop or area" autocomplete="off" aria-label="Search a route, stop or area">
+    <div id="hits" hidden></div>
+  </div>
+  <div id="layers" role="group" aria-label="Show on map"></div>
+</header>
+
+<section id="panel" aria-live="polite"></section>
+
+<div id="cam" role="group" aria-label="Map view">
+  <button id="zin" aria-label="Zoom in">+</button>
+  <button id="zout" aria-label="Zoom out">&minus;</button>
+  <button id="tilt" aria-label="Change tilt">Tilt</button>
+  <button id="north" aria-label="Turn north up">N</button>
+  <button id="info" aria-label="About this map">?</button>
+</div>
+
+<footer>
+  <div id="clock"><b id="hm">--:--</b><span id="dn"></span></div>
+  <button id="play">Pause</button>
+  <label>Speed <select id="speed"><option value="1">1×</option><option value="10" selected>10×</option><option value="60">60×</option></select></label>
+  <label>Day <select id="day"><option value="wk">Mon–Fri</option><option value="sat">Sat</option><option value="sun">Sun</option></select></label>
+  <button id="now">Now</button>
+  <div id="scrub"><svg id="hist" preserveAspectRatio="none" aria-hidden="true"></svg><input id="tod" type="range" min="0" max="86340" step="60" aria-label="Time of day"></div>
+</footer>
+
+<div id="toast" role="status"></div>
+<div id="load"><h2>Loading Lagos</h2><p id="lp">Getting routes, roads and water</p></div>
+
+<dialog id="about">
+  <h2 tabindex="-1" autofocus>What you are looking at</h2>
+  <p>Every vehicle here is <b>estimated from timetables and surveys</b>. No open feed of live positions was found for Lagos, so nothing here shows a real vehicle, a delay or traffic.</p>
+  <h3 data-need="danfo">Danfos and minibuses</h3>
+  <p data-need="danfo">Routes, stops, hours, frequencies and fares come from a street survey by WhereIsMyTransport dated November 2022. Some routes and most fares will have changed. The files are in a World Bank research package by Björkegren, Duhaut, Nagpal and Tsivanidis.</p>
+  <h3>Trains</h3>
+  <p>Times come from the tables on LAMATA's website: Blue Line Monday to Saturday, Red Line Monday to Friday. LAMATA announced 94 daily Blue Line trips from 6:00 as of 15 June 2026, but the table on its site still lists 72 trips from 6:30, and that table is used here. Sunday trains run, but no times are listed, so none are shown. Station positions come from the unofficial lagos-gtfs feed.</p>
+  <h3 data-need="ferry">Ferries</h3>
+  <p data-need="ferry">Routes and frequencies come from the LagosFerries.com feed by Public Tech Studio. Public holiday changes are not applied.</p>
+  <h3>Not on the map yet</h3>
+  <p>BRT and Lagos Bus Services routes. No open route map or timetable was found for them.</p>
+  <p data-without="danfo">Danfos and ferries are left out of this copy because their data has no clear licence for sharing. The project’s README explains how to add them on your own computer.</p>
+  <h3>The city</h3>
+  <p>Water, roads, rail track and building outlines come from Overture Maps and © OpenStreetMap contributors. The central mainland and islands have about 390,000 buildings. Fewer than 1 in 50 has a mapped height; most use Google's Open Buildings 2.5D estimates from 2023 satellite images, which tend to be low for towers, and those with no estimate are drawn 3.5 m tall.</p>
+  <p>The ground picture and roof colours come from a Copernicus Sentinel-2 image taken on 20 December 2026. It shows 10 metres per pixel, so it blurs up close. Trees stand where that image is strongly green, but each tree's exact spot is invented. Windows, lights and shadows are decoration. Vehicles are drawn bigger than life when you zoom out.</p>
+  <p>Credits: Google Open Buildings 2.5D Temporal (CC BY 4.0). Contains modified Copernicus Sentinel data 2026.</p>
+  <h3>Landmarks</h3>
+  <p>The National Arts Theatre, Lekki–Ikoyi Link Bridge, Central Mosque and Teslim Balogun Stadium are modelled by hand from map outlines and published descriptions. They are recognisable likenesses, not measured models. Where no height was found, it is a guess.</p>
+  <p class="warn" data-need="danfo"><b>Private copy.</b> The danfo survey was obtained by its researchers for study purposes. Get written permission before sharing this map publicly.</p>
+  <button id="shut">Close</button>
+</dialog>
+
+<script src="vendor/three.min.js"></script>
+<script src="sim.js"></script>
+<script src="landmarks.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
