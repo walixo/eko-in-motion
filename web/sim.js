@@ -16,7 +16,7 @@ const Sim = (() => {
       const prof = [], scale = C[n - 1] / r.s[r.s.length - 3];   // simplified line is slightly shorter
       for (let k = 0; k < r.s.length; k += 4) prof.push({ stop: r.s[k], d: r.s[k + 1] * scale, a: r.s[k + 2], b: r.s[k + 3] });
       prof.forEach((q, k) => stops[q.stop].at.push([i, k]));
-      return { i, mode: r.m, kind: r.v, name: r.n, head: r.h, fare: r.f, X, Z, C, n, prof, dur: prof[prof.length - 1].a, len: C[n - 1], runs: r.r, deps: {}, knots: r.k };
+      return { i, mode: r.m, kind: r.v, name: r.n, head: r.h, fare: r.f, X, Z, C, n, prof, dur: prof[prof.length - 1].a, len: C[n - 1], runs: r.r, deps: {}, knots: r.k, arr: r.a, est: r.e, listed: r.y };
     });
     return { svcs, stops };
   }
@@ -66,6 +66,11 @@ const Sim = (() => {
     for (let i = 3; i < k.length; i += 3) if (v < k[i + from]) return k[i - 3 + to] + (k[i + to] - k[i - 3 + to]) * (v - k[i - 3 + from]) / (k[i + from] - k[i - 3 + from] || 1);
     return k[k.length - 3 + to];
   }
+  // time to show at stop k. Planes queue for the runway, so the airport shows the listed time instead
+  function shown(s, dep, k) {
+    const y = s.listed; if (y && k === (s.arr ? 1 : 0)) { const d = Math.floor(dep / DAY) * DAY; for (let i = 0; i < y.length; i += 2) if (y[i] === dep - d) return d + y[i + 1]; }
+    return dep + s.prof[k].a;
+  }
   const height = (s, d) => s.knots ? knot(s.knots, 0, 2, d) : 0;
   // metres along the line after el seconds
   function along(s, el) {
@@ -91,5 +96,5 @@ const Sim = (() => {
     o.x = s.X[l] + dx * e; o.z = s.Z[l] + dz * e; o.dx = dx; o.dz = dz;
     return o;
   }
-  return { init, deps, active, count, next, along, height, at, wday, DAY };
+  return { init, deps, active, count, next, along, height, shown, at, wday, DAY };
 })();

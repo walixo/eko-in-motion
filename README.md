@@ -1,6 +1,6 @@
 # Eko in Motion
 
-A 3D map of Lagos public transport that runs in your browser. Trains move along their real routes at timetabled times and domestic flights take off from the airport, over about 390,000 buildings, with hand-modelled landmarks such as the National Arts Theatre and the Lekki–Ikoyi Link Bridge.
+A 3D map of Lagos public transport that runs in your browser. Trains move along their real routes at timetabled times and planes take off and land at the airport, over about 390,000 buildings, with hand-modelled landmarks such as the National Arts Theatre and the Lekki–Ikoyi Link Bridge.
 
 **Nothing on the map is live.** Every position is estimated from a timetable or survey.
 
@@ -26,7 +26,7 @@ Then open <http://localhost:8000>. Opening `index.html` directly will not work, 
 
 ## Add danfos and ferries on your own computer
 
-This repository includes the Blue and Red Line trains and domestic flight departures. The danfo survey and ferry feed have no clear licence for sharing, so a script downloads them for you. **Do not commit or publish the result.** [DATA.md](DATA.md) explains why.
+This repository includes the Blue and Red Line trains and flights. The danfo survey and ferry feed have no clear licence for sharing, so a script downloads them for you. **Do not commit or publish the result.** [DATA.md](DATA.md) explains why.
 
 ```bash
 python3 -m venv .venv
@@ -52,7 +52,7 @@ On Windows, use `.venv\Scripts\python` in place of `.venv/bin/python`. Reload th
 | --- | --- |
 | `web/app.js` | Map drawing, camera, panels and search |
 | `web/sim.js` | Turns timetables into vehicle positions |
-| `scripts/build_flights.py` | Flight times, typed in from a published list, and the paths planes take |
+| `scripts/build_flights.py` | Flight times, typed in from published pages, estimated domestic arrivals, and the paths planes take |
 | `web/landmarks.js` | Landmark models and the tour |
 | `web/*.json`, `web/ground.webp` | Map data, already built |
 | `scripts/` | Rebuild the data from its sources |
@@ -73,7 +73,7 @@ Overture Maps removes old releases. If the map download fails, change `RELEASE` 
 
 ## Known gaps
 
-- Flights are departures only, from one weekday's list in September 2026. Flight paths are invented. There are no arrivals or international flights.
+- Flight paths are invented and flights are not live. Domestic arrivals are estimated from the departures. There are no domestic flights at weekends, some international airlines are missing, and most of the rest are assumed to fly daily.
 - No BRT or Lagos Bus Services routes: no open route map or timetable was found.
 - Outer areas such as Ikorodu, Badagry, Festac and most of Lekki have no 3D buildings.
 - Most building heights are satellite estimates and run low for towers.

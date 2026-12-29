@@ -17,6 +17,21 @@ const blue = svcs.filter(s => s.name === 'Blue Line'), red = svcs.filter(s => s.
 if (blue.length !== 2 || red.length !== 2) fail('expected two directions on each rail line');
 for (const s of blue) if (Sim.deps(s, 0).length !== 36 || Sim.deps(s, 6).length) fail('Blue Line should have 36 weekday trips each way and none on Sunday');
 const planes = svcs.filter(s => s.mode === 'flight');
-for (const s of planes) { if (Sim.height(s, 1500) !== 0) fail(s.name + ' leaves the ground too early'); if (Sim.height(s, s.len) < 3000) fail(s.name + ' does not climb'); let v = 0; for (let e = 1; e < s.dur; e++) v = Math.max(v, Sim.along(s, e) - Sim.along(s, e - 1)); if (v > 150) fail(s.name + ' flies too fast: ' + v); }
-if (planes.reduce((n, s) => n + Sim.deps(s, 0).length, 0) !== 45 || planes.some(s => Sim.deps(s, 5).length)) fail('expected 45 weekday departures and none on Saturday');
+const total = (wd, f) => planes.filter(f).reduce((n, s) => n + Sim.deps(s, wd).length, 0), slots = {};
+for (const s of planes) {
+  const low = s.arr ? s.len : 0, high = s.arr ? 0 : s.len, name = s.name;
+  if (Sim.height(s, low) !== 0 || Sim.height(s, Math.abs(low - 1500)) !== 0) fail(name + ' is not on the runway');
+  if (Sim.height(s, high) < 2500) fail(name + ' stays too low');
+  let v = 0; for (let e = 1; e < s.dur; e++) v = Math.max(v, Sim.along(s, e) - Sim.along(s, e - 1)); if (v > 150) fail(name + ' flies too fast: ' + v);
+  for (const t of Sim.deps(s, 0)) {
+    const wait = t + (s.arr ? s.dur - 45 : 0) - Sim.shown(s, 86400 * 4 + t, s.arr ? 1 : 0) + 86400 * 4;
+    if (!(wait >= 0 && wait <= 1200)) fail(`${name} uses the runway ${wait} s after its listed time`);
+    (slots[stops[s.prof[s.arr ? 1 : 0].stop].name] ||= []).push(t + (s.arr ? s.dur - 45 : 0));
+  }
+}
+for (const k in slots) slots[k].sort((a, b) => a - b).forEach((t, i, l) => { if (i && t - l[i - 1] < 119) fail('two planes on the runway at ' + k); });
+const home = s => stops[s.prof[s.arr ? 1 : 0].stop].name.includes('domestic');
+if (total(0, s => home(s) && !s.arr) !== 45 || total(0, s => home(s) && s.arr) !== 45 || total(5, home)) fail('expected 45 domestic flights each way on weekdays and none on Saturday');
+if (planes.some(s => !!s.est !== (home(s) && !!s.arr))) fail('only domestic arrivals should be marked as estimated');
+console.log('Monday planes:', total(0, s => !s.arr), 'out,', total(0, s => s.arr), 'in');
 console.log(`${svcs.length} services checked in ${path.relative(process.cwd(), dir)}, ${bad} problems`); process.exit(bad ? 1 : 0);

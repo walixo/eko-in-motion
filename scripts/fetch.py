@@ -5,8 +5,7 @@
   python scripts/fetch.py surveys    danfo survey (67 MB) and ferry feed: personal use only, see DATA.md
 """
 import sys,shutil,urllib.request,zipfile
-from common import WORK
-RELEASE='2026-12-16.0'      # Overture keeps only recent releases; see docs.overturemaps.org for the current one
+from common import WORK,RELEASE
 WIDE=(2.95,6.33,3.85,6.75);INNER=(3.33,6.41,3.48,6.62)
 def get(url,name):
   q=urllib.request.Request(url,headers={'User-Agent':'Mozilla/5.0 (eko-in-motion data script)'})

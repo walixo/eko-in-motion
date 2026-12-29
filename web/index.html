@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Eko in motion</title>
-<meta name="claude:search" content="A 3D map of Lagos public transport where danfos, minibuses, ferries, Blue and Red Line trains and domestic flights move along their real routes at estimated times. Search a route, stop or landmark, ride along with a vehicle, see departures, and scrub the clock through the day. Hand-modelled landmarks such as the National Arts Theatre and Lekki-Ikoyi Link Bridge, with a landmark tour. Hundreds of thousands of 3D buildings on satellite ground, teal lagoon, danfo yellow controls. A transit map, train tracker or city simulation.">
+<meta name="claude:search" content="A 3D map of Lagos public transport where danfos, minibuses, ferries, Blue and Red Line trains and flights move along their real routes at estimated times. Search a route, stop or landmark, ride along with a vehicle, see departures, and scrub the clock through the day. Hand-modelled landmarks such as the National Arts Theatre and Lekki-Ikoyi Link Bridge, with a landmark tour. Hundreds of thousands of 3D buildings on satellite ground, teal lagoon, danfo yellow controls. A transit map, train tracker or city simulation.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Danfo&family=Barlow:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -51,7 +51,11 @@
   <h3>Trains</h3>
   <p>Times come from the tables on LAMATA's website: Blue Line Monday to Saturday, Red Line Monday to Friday. LAMATA announced 94 daily Blue Line trips from 6:00 as of 15 June 2026, but the table on its site still lists 72 trips from 6:30, and that table is used here. Sunday trains run, but no times are listed, so none are shown. Station positions come from the unofficial lagos-gtfs feed.</p>
   <h3>Planes</h3>
-  <p>45 domestic departures from a Lagos Traffic Radio list for Monday 28 September 2026, repeated every weekday. Airlines have probably changed some times since. Arrivals, weekend flights and international flights were not in the list, so none are shown. Each plane takes off at its listed time, but its runway, path, speed and height are invented. <b>This is not flight tracking.</b></p>
+  <p><b>This is not flight tracking.</b> Planes follow typed-in times. Every runway, path, speed and height is invented.</p>
+  <p><b>Domestic departures:</b> 45 from a Lagos Traffic Radio list for Monday 28 September 2026, repeated every weekday. Weekend flights were not in the list.</p>
+  <p><b>Domestic arrivals:</b> estimated. No current list was found, so each departing plane is assumed to fly out, wait 45 minutes and come back.</p>
+  <p><b>International flights:</b> 17 airlines, from public schedule and flight status pages, mostly for winter 2026. Some pages disagreed. Most flights are shown every day, though some airlines may fly less often. Other airlines, and some return flights, are missing because no time was found.</p>
+  <p>Planes with the same listed time queue for the runway, so some move up to 10 minutes late.</p>
   <h3 data-need="ferry">Ferries</h3>
   <p data-need="ferry">Routes and frequencies come from the LagosFerries.com feed by Public Tech Studio. Public holiday changes are not applied.</p>
   <h3>Not on the map yet</h3>

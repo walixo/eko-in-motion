@@ -3,7 +3,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const lagosNow = () => Date.now() / 1000 + 3600;
-const KIND = { danfo: ['Danfo', 'Danfo', 'Korope minibus', 'Korope minibus', 'LT bus', 'Large bus', 'Molue'], ferry: ['Ferry', 'LagFerry'], train: ['Blue Line', 'Red Line'], flight: ['Air Peace', 'Arik Air', 'Ibom Air', 'Max Air', 'United Nigeria', 'ValueJet'] };
+const KIND = { danfo: ['Danfo', 'Danfo', 'Korope minibus', 'Korope minibus', 'LT bus', 'Large bus', 'Molue'], ferry: ['Ferry', 'LagFerry'], train: ['Blue Line', 'Red Line'], flight: ['Air Peace', 'Arik Air', 'Ibom Air', 'Max Air', 'United Nigeria', 'ValueJet', 'British Airways', 'Virgin Atlantic', 'Emirates', 'Qatar Airways', 'Air France', 'KLM', 'Lufthansa', 'Delta', 'United', 'Turkish Airlines', 'Ethiopian', 'Kenya Airways', 'RwandAir', 'South African', 'EgyptAir', 'Royal Air Maroc'] };
 const LAYERS = [
   { id: 'danfo', name: 'Danfos', color: '#ffc20a', has: s => s.mode === 'danfo' && s.kind < 2 },
   { id: 'mini', name: 'Minibuses', color: '#ffffff', has: s => s.mode === 'danfo' && s.kind > 1 },
@@ -293,7 +293,7 @@ function vehicles() {
       const y = Sim.height(s, d), dc = Math.hypot(o.x - cx, cy - y, o.z - cz), sc = Math.max(1, MINPX[shape] * (mine ? 2 : 1) * dc * k / L);
       list.push(s, dep, o.x, o.z, y);
       if (mine) { sel.d = d; sel.x = o.x; sel.y = y; sel.z = o.z; sel.dx = o.dx; sel.dz = o.dz; if (mode === 'cab') return; }
-      if (shape === 'plane') put('plane', o.x, o.z, o.dx, o.dz, sc, WHITE, y, Math.min(.2, (Sim.height(s, d + 150) - Sim.height(s, d - 50)) / 200));
+      if (shape === 'plane') put('plane', o.x, o.z, o.dx, o.dz, sc, WHITE, y, s.arr ? (Sim.height(s, d) > 0 ? .04 : 0) : Math.min(.2, (Sim.height(s, d + 150) - Sim.height(s, d - 50)) / 200));
       else if (shape === 'car') {
         const cars = s.kind ? 8 : 4, step = L * sc;
         for (let c = 0; c < cars; c++) { Sim.at(s, d + (cars / 2 - .5 - c) * step, o2); put('car', o2.x, o2.z, o2.dx, o2.dz, sc, RAIL[s.kind]); }
@@ -414,19 +414,19 @@ function drawPanel() {
     panel.innerHTML = `<div><button class="x" data-x aria-label="Close">×</button><span class="tag" style="background:#a8452c">Landmark ${sel.i + 1} of ${n}</span><h2>${esc(m.name)}</h2><p>${esc(m.text)}</p><div class="acts"><button data-mark="${(sel.i + n - 1) % n}">Previous</button><button data-mark="${(sel.i + 1) % n}">Next</button></div></div>`;
   } else if (sel.type === 'v') {
     const s = sel.s, f = s.fare;
-    panel.innerHTML = `<div><button class="x" data-x aria-label="Close">×</button><span class="tag" style="background:${tint(s)}">${KIND[s.mode][s.kind]}</span><h2>To ${esc(s.head)}</h2>${s.mode === 'train' ? '' : `<p>${esc(s.name)}</p>`}
+    panel.innerHTML = `<div><button class="x" data-x aria-label="Close">×</button><span class="tag" style="background:${tint(s)}">${KIND[s.mode][s.kind]}</span><h2>${s.arr ? 'From' : 'To'} ${esc(s.head)}</h2>${s.mode === 'train' ? '' : `<p>${esc(s.name)}</p>`}${s.est ? '<p><b>Estimated flight.</b> No published time was found for it.</p>' : ''}
       <div class="facts"><span><b id="fs"></b>Est. speed</span>${s.mode === 'flight' ? '<span><b id="fa"></b>Est. height</span>' : `<span><b>${(s.len / 1000).toFixed(1)} km</b>Route</span>`}${f ? `<span><b>₦${nice(f)}</b>Fare in 2022</span>` : ''}</div>
       <div class="acts"><button data-m="follow">Follow</button><button data-m="cab">${s.mode === 'ferry' ? 'From the bow' : s.mode === 'flight' ? 'Cockpit view' : "Driver's view"}</button><button data-m="free">Look around</button></div></div>
-      <ol>${s.prof.map((p, i) => `<li data-i="${i}"><time>${hm(sel.dep + p.a)}</time><i></i>${stops[p.stop].kind === 4 ? '<span>Leaves the map</span>' : `<button data-stop="${p.stop}">${esc(stops[p.stop].name)}</button>`}</li>`).join('')}</ol>`;
+      <ol>${s.prof.map((p, i) => `<li data-i="${i}"><time>${hm(Sim.shown(s, sel.dep, i))}</time><i></i>${stops[p.stop].kind === 4 ? `<span>${s.arr ? 'Enters' : 'Leaves'} the map</span>` : `<button data-stop="${p.stop}">${esc(stops[p.stop].name)}</button>`}</li>`).join('')}</ol>`;
   } else {
     const st = sel.stop, seen = new Set(), rows = [];
     for (const m of stops) if (m === st || (m.name === st.name && Math.hypot(m.x - st.x, m.z - st.z) < 500)) for (const [i, k] of m.at) {
-      const s = svcs[i]; if (k === s.prof.length - 1 || seen.has(i)) continue; seen.add(i);
-      const n = Sim.next(s, T - s.prof[k].b); if (n != null) rows.push([n + s.prof[k].b, s, n]);
+      const s = svcs[i]; if ((k === s.prof.length - 1 && !s.arr) || seen.has(i)) continue; seen.add(i);
+      const n = Sim.next(s, T - s.prof[k].b); if (n != null) rows.push([Sim.shown(s, n, k), s, n]);
     }
-    rows.sort((a, b) => a[0] - b[0]); sel.until = rows[0]?.[0] ?? Infinity; sel.from = T; const day = Math.floor(T / 86400);
-    panel.innerHTML = `<div><button class="x" data-x aria-label="Close">×</button><h2>${esc(st.name)}</h2><p>${rows.length ? `Next from here, ${rows.length} route${rows.length > 1 ? 's' : ''}` : 'Vehicles only arrive here.'}</p></div>` +
-      rows.slice(0, 40).map(([t, s, dep]) => `<button class="row" data-svc="${s.i}" data-dep="${dep}"><time>${Math.floor(t / 86400) === day ? hm(t) : stamp(t)}</time><span>${esc(s.head)}</span><small>${KIND[s.mode][s.kind]}</small></button>`).join('') +
+    rows.sort((a, b) => a[0] - b[0]); sel.until = rows[0] ? Math.max(rows[0][0], T + 20) : Infinity; sel.from = T; const day = Math.floor(T / 86400);
+    panel.innerHTML = `<div><button class="x" data-x aria-label="Close">×</button><h2>${esc(st.name)}</h2><p>${rows.length ? st.kind === 3 ? 'Next flights in and out' : `Next from here, ${rows.length} route${rows.length > 1 ? 's' : ''}` : 'Vehicles only arrive here.'}</p></div>` +
+      rows.slice(0, 50).map(([t, s, dep]) => `<button class="row" data-svc="${s.i}" data-dep="${dep}"><time>${Math.floor(t / 86400) === day ? hm(t) : stamp(t)}</time><span>${s.mode === 'flight' ? (s.arr ? 'From ' : 'To ') : ''}${esc(s.head)}</span><small>${KIND[s.mode][s.kind]}${s.est ? ', estimated' : ''}</small></button>`).join('') +
       (rows.length ? `<div><p class="note">Estimated times. Tap one to ride it.</p></div>` : '');
   }
   if (sel?.type === 'v') live(true); panel.scrollTop = 0;
@@ -434,7 +434,7 @@ function drawPanel() {
 let nextLi = -1;
 function live(force) {
   if (!sel || sel.type !== 'v') return; const { s, dep } = sel, el = T - dep;
-  if (el > s.dur || el < 0) { const done = s; say(el < 0 ? 'That trip has not left yet at this time.' : (s.mode === 'flight' ? 'This flight has left the map for ' : 'Trip finished at ') + s.head + '.'); close(); return done; }
+  if (el > s.dur || el < 0) { const done = s; say(el < 0 ? 'That trip has not left yet at this time.' : (s.arr ? 'Landed from ' : s.mode === 'flight' ? 'This flight has left the map for ' : 'Trip finished at ') + s.head + '.'); close(); return done; }
   const b = $('fs'); if (b) b.textContent = Math.round((Sim.along(s, el + 5) - Sim.along(s, el - 5)) / 10 * 3.6) + ' km/h'; const fa = $('fa'); if (fa) fa.textContent = nice(Math.round(Sim.height(s, Sim.along(s, el)) / 10) * 10) + ' m';
   const n = s.prof.findIndex(p => p.b >= el); if (n === nextLi && !force) return; nextLi = n;
   panel.querySelectorAll('li').forEach((l, i) => { l.className = i < n ? 'past' : i === n ? 'next' : ''; });
@@ -452,7 +452,7 @@ panel.addEventListener('click', e => {
   else if (d.mark) openMark(+d.mark);
   else if (d.m) { mode = d.m; if (mode !== 'cab' && cam.d < 200) cam.d = 400; live(true); }
   else if (d.stop) openStop(stops[+d.stop]);
-  else if (d.svc) { const s = svcs[+d.svc], dep = +d.dep; if (dep > T) { T = dep + 1; syncDay(); say('Clock moved to its departure, ' + stamp(T) + '.'); } ride(s, dep); }
+  else if (d.svc) { const s = svcs[+d.svc], dep = +d.dep; if (dep > T) { T = dep + 1; syncDay(); say(`Clock moved to ${s.arr ? 'its approach' : 'its departure'}, ${stamp(T)}.`); } ride(s, dep); }
 });
 
 /* ---------- search ---------- */
