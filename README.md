@@ -4,6 +4,8 @@ A 3D map of Lagos public transport that runs in your browser. Trains move along 
 
 **Nothing on the map is live.** Every position is estimated from a timetable or survey.
 
+**[Open the map](https://walixo.github.io/eko-in-motion/)**
+
 ## Run it
 
 You need Git and Python 3. There is nothing to install or build.
@@ -53,6 +55,7 @@ On Windows, use `.venv\Scripts\python` in place of `.venv/bin/python`. Reload th
 | `web/landmarks.js` | Landmark models and the tour |
 | `web/*.json`, `web/ground.webp` | Map data, already built |
 | `scripts/` | Rebuild the data from its sources |
+| `.github/workflows/pages.yml` | Updates the website after each push to `main` |
 | `tests/sim.test.js` | Timetable checks: `node tests/sim.test.js` |
 
 To rebuild the city as well, after the steps above:

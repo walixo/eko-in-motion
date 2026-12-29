@@ -1,0 +1,33 @@
+# Puts the web/ folder online at GitHub Pages after every push to main.
+name: Website
+on:
+  push:
+    branches: [main]
+    paths: ['web/**', 'tests/**', '.github/workflows/pages.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Stop if data that must not be shared was committed
+        run: |
+          test ! -e web/local
+          node -e 'const s=require("./web/services.json");if(s.some(x=>x.m!=="train")){console.error("web/services.json has danfo or ferry data. See DATA.md");process.exit(1)}'
+      - run: node tests/sim.test.js
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: web
+      - id: deploy
+        uses: actions/deploy-pages@v5
