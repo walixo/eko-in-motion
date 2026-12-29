@@ -6,10 +6,11 @@ The MIT licence covers the code only.
 
 | Files | Source | Terms |
 | --- | --- | --- |
-| `water.json`, `roads.json`, building outlines in `buildings.json` and `city_*.json` | [Overture Maps](https://overturemaps.org) release 2026-12-16.0, containing data © OpenStreetMap contributors, Google Open Buildings and Microsoft | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Share adapted versions of these files under the same licence |
+| `water.json`, `roads.json`, `airport.json`, building outlines in `buildings.json` and `city_*.json` | [Overture Maps](https://overturemaps.org) release 2026-12-16.0, containing data © OpenStreetMap contributors, Google Open Buildings and Microsoft | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Share adapted versions of these files under the same licence |
 | Building heights | Google Open Buildings 2.5D Temporal, 2023 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `ground.webp`, roof colours, tree areas | Copernicus Sentinel-2, 20 December 2026 | Free to use with credit: "Contains modified Copernicus Sentinel data 2026" |
 | Train times in `services.json` | Timetables on [LAMATA's website](https://www.lamata-ng.com/our-schedule/) | No licence stated. Included as factual departure times |
+| Departure times in `flights.json` | [Lagos Traffic Radio](https://trafficradio961.ng/flight-schedule-for-monday-28th-september-2026/) list for Monday 28 September 2026, read through a web search because the site could not be reached directly | No licence stated. Included as factual departure times. Check against the original before relying on them |
 | Station positions in `stops.json` | [lagos-gtfs](https://github.com/lagos-transit/lagos-gtfs) (unofficial) | No licence stated. 13 points, moved onto the mapped track |
 | `vendor/three.min.js` | [three.js](https://threejs.org) r158 | MIT |
 

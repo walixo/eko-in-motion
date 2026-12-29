@@ -3,13 +3,14 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const lagosNow = () => Date.now() / 1000 + 3600;
-const KIND = { danfo: ['Danfo', 'Danfo', 'Korope minibus', 'Korope minibus', 'LT bus', 'Large bus', 'Molue'], ferry: ['Ferry', 'LagFerry'], train: ['Blue Line', 'Red Line'] };
+const KIND = { danfo: ['Danfo', 'Danfo', 'Korope minibus', 'Korope minibus', 'LT bus', 'Large bus', 'Molue'], ferry: ['Ferry', 'LagFerry'], train: ['Blue Line', 'Red Line'], flight: ['Air Peace', 'Arik Air', 'Ibom Air', 'Max Air', 'United Nigeria', 'ValueJet'] };
 const LAYERS = [
   { id: 'danfo', name: 'Danfos', color: '#ffc20a', has: s => s.mode === 'danfo' && s.kind < 2 },
   { id: 'mini', name: 'Minibuses', color: '#ffffff', has: s => s.mode === 'danfo' && s.kind > 1 },
   { id: 'ferry', name: 'Ferries', color: '#5fe0d6', has: s => s.mode === 'ferry' },
-  { id: 'train', name: 'Trains', color: '#5b8cff', has: s => s.mode === 'train' }];
-const tint = s => s.mode === 'train' ? (s.kind ? '#c8202f' : '#1f5fd6') : s.mode === 'ferry' ? '#0b6d78' : '#8a5a00';
+  { id: 'train', name: 'Trains', color: '#5b8cff', has: s => s.mode === 'train' },
+  { id: 'flight', name: 'Planes', color: '#ff8f6b', has: s => s.mode === 'flight' }];
+const tint = s => s.mode === 'flight' ? '#a03c1e' : s.mode === 'train' ? (s.kind ? '#c8202f' : '#1f5fd6') : s.mode === 'ferry' ? '#0b6d78' : '#8a5a00';
 // x east, z south, metres from 3.38 E 6.50 N
 const PLACES = [['Ikeja', -3141, -11237, 1], ['Lagos Island', 1073, 5021, 1], ['Ikorodu', 13729, -13172, 1], ['Lekki', 10600, 6300, 1], ['Badagry', -55000, 9200, 1],
   ['Victoria Island', 5087, 7737], ['Ikoyi', 5315, 5270], ['Yaba', -499, -754], ['Surulere', -2531, -89], ['Apapa', -1965, 5871], ['Oshodi', -3380, -6306], ['Ajah', 20173, 3376], ['Festac', -10625, 3508],
@@ -18,7 +19,7 @@ const PLACES = [['Ikeja', -3141, -11237, 1], ['Lagos Island', 1073, 5021, 1], ['
 const LOCAL = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);   // full timetables, if you built them on this computer
 
 let T = lagosNow(), rate = 10, playing = !calm, svcs = [], stops = [];
-const show = { danfo: true, mini: true, ferry: true, train: true };
+const show = { danfo: true, mini: true, ferry: true, train: true, flight: true };
 const has = {};            // kinds of transport in the loaded timetables
 let sel = null;            // {type:'v',s,dep} or {type:'stop',stop}
 let mode = 'free';         // free, follow, cab
@@ -98,12 +99,23 @@ const SHAPES = {          // nose points to +x
   boat: [16, box([[-8, 6, 0, 1.5, -2.2, 2.2, Wt], [6, 8, .5, 1.5, -1.2, 1.2, Wt], [-6, 4, 1.5, 3, -1.8, 1.8, G], [-6.4, 4.4, 3, 3.3, -2, 2, '#ff7a2f']])],
   car: [22, box([[-10.8, 10.8, .8, 2, -1.45, 1.45, '#e9edf0'], [-10.7, 10.7, 2, 3.1, -1.42, 1.42, G], [-10.8, 10.8, 3.1, 3.8, -1.45, 1.45, Wt], [-10.82, 10.82, 1.3, 1.9, -1.48, 1.48, Wt]])]
 };
+// airliner about 38 m long, nose to +x
+SHAPES.plane = [38, (() => {
+  const list = [], add = (g, c) => list.push([g.index ? g.toNonIndexed() : g, new THREE.Color(c)]), tube = (r1, r2, l, x, y, c) => add(new THREE.CylinderGeometry(r1, r2, l, 12).rotateZ(-Math.PI / 2).translate(x, y, 0), c);
+  tube(1.95, 1.95, 25, 1, 3.6, '#ffffff'); tube(.5, 1.95, 4.5, 15.7, 3.4, '#ffffff'); tube(1.95, .5, 8, -15.4, 4, '#ffffff');
+  const fin = (p, c) => { const q = []; for (const [a, b, d] of [[0, 1, 2], [0, 2, 3]]) for (const i of [a, b, d]) q.push(...p[i]); for (const [a, b, d] of [[0, 2, 1], [0, 3, 2]]) for (const i of [a, b, d]) q.push(p[i][0], p[i][1] - .25, p[i][2] + .2); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(q, 3)); g.computeVertexNormals(); add(g, c); };
+  for (const s of [1, -1]) { fin([[5, 3, 1.5 * s], [-3, 3, 1.5 * s], [-7, 4.6, 17 * s], [-5, 4.6, 17 * s]], '#c9d0d4'); fin([[-14, 5, .5 * s], [-18, 5, .5 * s], [-20, 5.4, 6.5 * s], [-18.4, 5.4, 6.5 * s]], '#c9d0d4'); add(new THREE.CylinderGeometry(1, .9, 4, 10).rotateZ(-Math.PI / 2).translate(3.2, 1.9, 5.2 * s), '#6a7378'); add(new THREE.BoxGeometry(21, .5, .1).translate(1, 4.2, 1.93 * s), '#26323a'); }
+  fin([[-12, 5, 0], [-18, 5, 0], [-20.5, 11.5, 0], [-18, 11.5, 0]], '#ff7a4d');
+  let n = 0; for (const [g] of list) n += g.attributes.position.count; const P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3); let k = 0;
+  for (const [g, c] of list) { P.set(g.attributes.position.array, k * 3); N.set(g.attributes.normal.array, k * 3); for (let i = 0; i < g.attributes.position.count; i++, k++) C.set([c.r, c.g, c.b], k * 3); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); return g;
+})()];
 const PAINT = ['#ffc20a', '#e8e2d2', '#ffc20a', '#d9e3e6', '#f6f1e4', '#e0472f', '#ffb000'].map(c => new THREE.Color(c));
-const FERRY = new THREE.Color('#e9fffb'), RAIL = ['#3f7dff', '#ff4b4b'].map(c => new THREE.Color(c));
-const shapeOf = s => s.mode === 'train' ? 'car' : s.mode === 'ferry' ? 'boat' : s.kind < 2 ? 'van' : s.kind < 4 ? 'mini' : 'bus';
-const MINPX = { van: 5, mini: 4, bus: 6, boat: 9, car: 7 };
+const WHITE = new THREE.Color('#fff'), FERRY = new THREE.Color('#e9fffb'), RAIL = ['#3f7dff', '#ff4b4b'].map(c => new THREE.Color(c));
+const shapeOf = s => s.mode === 'flight' ? 'plane' : s.mode === 'train' ? 'car' : s.mode === 'ferry' ? 'boat' : s.kind < 2 ? 'van' : s.kind < 4 ? 'mini' : 'bus';
+const MINPX = { van: 5, mini: 4, bus: 6, boat: 9, car: 7, plane: 16 };
 
-function build([, , water, roads, buildings]) {
+function build([, , water, roads, buildings, , , airport]) {
   gl = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, powerPreference: 'high-performance' });
   gl.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
   scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(FOV, 1, 10, 2e5);
@@ -130,6 +142,8 @@ function build([, , water, roads, buildings]) {
   const WD = [24, 20, 15, 11, 8], big = [], mid = [], small = [];
   for (const r of roads) (r[0] < 2 ? big : r[0] < 4 ? mid : small).push({ ...undelta(r, 1), w: WD[r[0]] });
   scene.add(small.mesh = ribbon(small, U.minor, .5, 2), ribbon(mid, U.minor, 1, 3), ribbon(big, U.road, 1.6, 4)); smallRoads = small.mesh;
+  const strips = k => airport.filter(r => r[0] === k).map(r => ({ ...undelta(r, 1), w: k ? 22 : 55 }));
+  scene.add(ribbon(strips(1), U.minor, .5, 3), ribbon(strips(0), U.road, 2, 4)); { const m = ribbon(strips(0).map(l => ({ ...l, w: 1.2 })), { value: new THREE.Color('#fff') }, 0, 5); m.material.uniforms.dash.value = 60; scene.add(m); }
   const seen = {};
   for (const s of svcs) if (s.mode === 'train' && !seen[s.name]) { seen[s.name] = 1; const l = [{ X: s.X, Z: s.Z, w: 14 }], c = { value: RAIL[s.kind] }; const two = [ribbon(l, { value: new THREE.Color('#fff') }, 5, 5), ribbon([{ ...l[0], w: 8 }], c, 3, 6)]; railMeshes.push(...two); scene.add(...two); }
 
@@ -145,7 +159,7 @@ function build([, , water, roads, buildings]) {
   const cv = document.createElement('canvas'); cv.width = cv.height = 64; const x = cv.getContext('2d'); x.fillStyle = '#17130c'; x.beginPath(); x.arc(32, 32, 31, 0, 7); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.arc(32, 32, 20, 0, 7); x.fill();
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
   const pts = (l, size, far) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(l.flatMap(s => [s.x, .5, s.z]), 3)); const m = new THREE.Points(g, new THREE.PointsMaterial({ map: tex, size: size * gl.getPixelRatio(), sizeAttenuation: false, transparent: true, alphaTest: .4, depthTest: false, fog: false })); m.material.onBeforeCompile = f => { f.vertexShader = f.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\nif(-mvPosition.z>' + far + ')gl_Position=vec4(9.,9.,9.,1.);'); }; m.material.customProgramCacheKey = () => far; m.renderOrder = 8; m.frustumCulled = false; scene.add(m); return m; };
-  stopPts = pts(stops.filter(s => s.kind < 2), 10, '4500.'); railPts = pts(stops.filter(s => s.kind === 2), 14, '70000.');
+  stopPts = pts(stops.filter(s => s.kind < 2), 10, '4500.'); railPts = pts(stops.filter(s => s.kind === 2 || s.kind === 3), 14, '70000.');
 }
 let smallRoads, cabMeshes = [], railMeshes = [];
 
@@ -260,12 +274,13 @@ function light() {
 let list = [], counts = {};
 const o = {}, o2 = {};
 function vehicles() {
-  const n = { van: 0, mini: 0, bus: 0, boat: 0, car: 0 }, k = KP(), cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
-  list.length = 0; counts = { danfo: 0, mini: 0, ferry: 0, train: 0 };
-  const put = (shape, x, z, dx, dz, s, col, y = 0) => {
+  const n = { van: 0, mini: 0, bus: 0, boat: 0, car: 0, plane: 0 }, k = KP(), cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
+  list.length = 0; counts = { danfo: 0, mini: 0, ferry: 0, train: 0, flight: 0 };
+  const put = (shape, x, z, dx, dz, s, col, y = 0, sp = 0) => {
     const m = inst[shape], i = n[shape]; if (i >= m.instanceMatrix.count) return; n[shape]++;
     const a = m.instanceMatrix.array, j = i * 16, q = m.instanceColor.array;
-    a[j] = dx * s; a[j + 1] = 0; a[j + 2] = dz * s; a[j + 3] = 0; a[j + 4] = 0; a[j + 5] = s; a[j + 6] = 0; a[j + 7] = 0; a[j + 8] = -dz * s; a[j + 9] = 0; a[j + 10] = dx * s; a[j + 11] = 0; a[j + 12] = x; a[j + 13] = y; a[j + 14] = z; a[j + 15] = 1;
+    const cp = Math.sqrt(1 - sp * sp);   // sp: how steeply the nose points up
+    a[j] = dx * s * cp; a[j + 1] = sp * s; a[j + 2] = dz * s * cp; a[j + 3] = 0; a[j + 4] = -dx * sp * s; a[j + 5] = cp * s; a[j + 6] = -dz * sp * s; a[j + 7] = 0; a[j + 8] = -dz * s; a[j + 9] = 0; a[j + 10] = dx * s; a[j + 11] = 0; a[j + 12] = x; a[j + 13] = y; a[j + 14] = z; a[j + 15] = 1;
     q[i * 3] = col.r; q[i * 3 + 1] = col.g; q[i * 3 + 2] = col.b;
   };
   for (const s of svcs) {
@@ -275,10 +290,11 @@ function vehicles() {
       counts[lay]++;
       const d = Sim.along(s, T - dep); Sim.at(s, d, o);
       const mine = sel && sel.type === 'v' && sel.s === s && sel.dep === dep;
-      const dc = Math.hypot(o.x - cx, cy, o.z - cz), sc = Math.max(1, MINPX[shape] * (mine ? 2 : 1) * dc * k / L);
-      list.push(s, dep, o.x, o.z);
-      if (mine) { sel.d = d; sel.x = o.x; sel.z = o.z; sel.dx = o.dx; sel.dz = o.dz; if (mode === 'cab') return; }
-      if (shape === 'car') {
+      const y = Sim.height(s, d), dc = Math.hypot(o.x - cx, cy - y, o.z - cz), sc = Math.max(1, MINPX[shape] * (mine ? 2 : 1) * dc * k / L);
+      list.push(s, dep, o.x, o.z, y);
+      if (mine) { sel.d = d; sel.x = o.x; sel.y = y; sel.z = o.z; sel.dx = o.dx; sel.dz = o.dz; if (mode === 'cab') return; }
+      if (shape === 'plane') put('plane', o.x, o.z, o.dx, o.dz, sc, WHITE, y, Math.min(.2, (Sim.height(s, d + 150) - Sim.height(s, d - 50)) / 200));
+      else if (shape === 'car') {
         const cars = s.kind ? 8 : 4, step = L * sc;
         for (let c = 0; c < cars; c++) { Sim.at(s, d + (cars / 2 - .5 - c) * step, o2); put('car', o2.x, o2.z, o2.dx, o2.dz, sc, RAIL[s.kind]); }
       } else {
@@ -294,20 +310,21 @@ function vehicles() {
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 function place() {
   if (mode !== 'free' && sel && sel.type === 'v') { cam.x = sel.x; cam.z = sel.z; }
+  const lift = mode !== 'free' && sel?.type === 'v' ? sel.y || 0 : 0; cam.y = (cam.y || 0) + (lift - (cam.y || 0)) * (Math.abs(lift - (cam.y || 0)) < 150 || mode === 'cab' ? 1 : .08);
   if (mode === 'cab' && sel) {
-    const s = sel.s, h = sel.s.mode === 'danfo' ? 2.4 : 4.2, L = SHAPES[s.shape][0] * (s.mode === 'train' ? (s.kind ? 4 : 2) : .5);
+    const s = sel.s, h = s.mode === 'danfo' ? 2.4 : s.mode === 'flight' ? 4.5 + sel.y : 4.2, L = SHAPES[s.shape][0] * (s.mode === 'train' ? (s.kind ? 4 : 2) : .5);
     Sim.at(s, sel.d + L, o2); const off = s.mode === 'danfo' ? 3.6 : 0; const px = o2.x - o2.dz * off, pz = o2.z + o2.dx * off;
     Sim.at(s, sel.d + L + 45, o); const tx = o.x - o.dz * off - px, tz = o.z + o.dx * off - pz, want = Math.atan2(tx, tz);
     if (cam.cab == null) cam.cab = want; let e = want - cam.cab; e = Math.atan2(Math.sin(e), Math.cos(e)); cam.cab += e * .08;
     const y = h + (s.mode === 'danfo' ? Landmarks.height(px, pz) : 0);
     camera.position.set(px, y, pz); camera.near = .5; camera.far = 40000; camera.updateProjectionMatrix();
-    camera.lookAt(px + Math.sin(cam.cab) * 100, y - 5, pz + Math.cos(cam.cab) * 100); U.fog.value = scene.fog.density = 1.6e-4;
+    camera.lookAt(px + Math.sin(cam.cab) * 100, y - (s.mode === 'flight' ? 12 : 5), pz + Math.cos(cam.cab) * 100); U.fog.value = scene.fog.density = 1.6e-4 / (1 + (sel.y || 0) / 120);
   } else {
     cam.cab = null; cam.d = clamp(cam.d, 60, 110000); cam.pol = clamp(cam.pol, .02, 1.48); cam.x = clamp(cam.x, -90000, 90000); cam.z = clamp(cam.z, -45000, 45000);
     const r = Math.sin(cam.pol) * cam.d;
-    camera.position.set(cam.x + r * Math.sin(cam.az), Math.cos(cam.pol) * cam.d + 2, cam.z + r * Math.cos(cam.az));
+    camera.position.set(cam.x + r * Math.sin(cam.az), Math.cos(cam.pol) * cam.d + 2 + cam.y, cam.z + r * Math.cos(cam.az));
     camera.near = Math.max(1, cam.d / 60); camera.far = cam.d * 12 + 60000; camera.updateProjectionMatrix(); camera.up.set(0, 1, 0);
-    camera.lookAt(cam.x, 0, cam.z); U.fog.value = scene.fog.density = .32 / (cam.d + 6000);
+    camera.lookAt(cam.x, cam.y, cam.z); U.fog.value = scene.fog.density = .32 / (cam.d + 6000 + cam.y * 4);
   }
   const b = panel.getBoundingClientRect(), phone = W <= 760, tx = phone ? 0 : -(b.right + 8) / 2, ty = phone ? H / 2 - (b.top + 190) / 2 : 45;
   view.x += (tx - view.x) * .12; view.y += (ty - view.y) * .12;
@@ -349,14 +366,18 @@ cv.addEventListener('keydown', e => {
 function pick(px, py) {
   if (mode === 'cab') return;
   let best = 24, hit = null;
-  for (let i = 0; i < list.length; i += 4) { const p = screen(list[i + 2], list[i + 3]); if (!p) continue; const d = Math.hypot(p.x - px, p.y - py) - (list[i].mode === 'danfo' ? 0 : 8); if (d < best) { best = d; hit = { type: 'v', s: list[i], dep: list[i + 1] }; } }
-  for (const s of stops) if (s.kind === 2 ? cam.d < 45000   : cam.d < 2400) { const p = screen(s.x, s.z); if (!p) continue; const d = Math.hypot(p.x - px, p.y - py) + 2; if (d < best) { best = d; hit = { type: 'stop', stop: s }; } }
+  for (let i = 0; i < list.length; i += 5) { const p = screen(list[i + 2], list[i + 3], list[i + 4]); if (!p) continue; const d = Math.hypot(p.x - px, p.y - py) - (list[i].mode === 'danfo' ? 0 : 8); if (d < best) { best = d; hit = { type: 'v', s: list[i], dep: list[i + 1] }; } }
+  for (const s of stops) if (s.kind === 4 ? false : s.kind > 1 ? cam.d < 45000 : cam.d < 2400) { const p = screen(s.x, s.z); if (!p) continue; const d = Math.hypot(p.x - px, p.y - py) + 2; if (d < best) { best = d; hit = { type: 'stop', stop: s }; } }
   if (!hit) return; hit.type === 'v' ? ride(hit.s, hit.dep) : openStop(hit.stop);
 }
 const shift = (s, by) => { const X = [], Z = []; for (let i = 0; i < s.n; i++) { const a = Math.max(0, i - 1), b = Math.min(s.n - 1, i + 1), dx = s.X[b] - s.X[a], dz = s.Z[b] - s.Z[a], L = Math.hypot(dx, dz) || 1; X.push(s.X[i] - dz / L * by); Z.push(s.Z[i] + dx / L * by); } return { X, Z }; };
 function line(s) {
   for (const m of [routeMesh, ...cabMeshes]) if (m) { scene.remove(m); m.geometry.dispose(); }
   routeMesh = null; cabMeshes = []; if (!s) return;
+  if (s.mode === 'flight') {      // a climbing line instead of a road
+    const P = [], q = {}; for (let d = 0; d <= s.len; d += 250) { Sim.at(s, d, q); P.push(q.x, Sim.height(s, d) + 4, q.z); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); routeMesh = new THREE.Line(g, new THREE.LineBasicMaterial({ color: '#ffffff', fog: false })); routeMesh.renderOrder = 11; routeMesh.frustumCulled = false; scene.add(routeMesh); return;
+  }
   const strip = (by, w, color, dash, px = 0, order = 7) => { const m = ribbon([{ ...shift(s, by), w }], { value: new THREE.Color(color) }, px, order); m.material.uniforms.dash.value = dash; scene.add(m); return m; };
   routeMesh = strip(0, 1.6, '#fff', 0, 3);
   if (s.mode === 'danfo') cabMeshes = [strip(0, .35, '#fff', 9)];
@@ -364,7 +385,7 @@ function line(s) {
 }
 function ride(s, dep) {
   show[s.lay] = true; sel = { type: 'v', s, dep }; Sim.at(s, sel.d = Sim.along(s, T - dep), o); Object.assign(sel, o); mode = 'follow'; line(s);
-  const d = s.mode === 'train' ? 700 : s.mode === 'ferry' ? 420 : 170;
+  const d = s.mode === 'flight' ? 260 : s.mode === 'train' ? 700 : s.mode === 'ferry' ? 420 : 170;
   go({ d: Math.min(cam.d, d), pol: Math.max(cam.pol, 1.05), az: Math.atan2(-o.dx, -o.dz) + .5 }, 1500); drawPanel();
 }
 function openStop(s) { mode = 'free'; sel = { type: 'stop', stop: s }; line(null); go({ x: s.x, z: s.z, d: Math.min(cam.d, 1500) }); drawPanel(); }
@@ -387,16 +408,16 @@ const nice = n => n.toLocaleString('en');
 let toastT; function say(t) { $('toast').textContent = t; $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), 5000); }
 function drawPanel() {
   if (!sel) {
-    panel.innerHTML = `<div><h2>Pick something to ride</h2><div class="start">${has.danfo ? '<button data-go="danfo">Ride a danfo</button>' : ''}<button data-go="blue">Ride the Blue Line</button>${has.ferry ? '<button data-go="ferry">Take a ferry</button>' : '<button data-go="red">Ride the Red Line</button>'}<button data-go="marks">Tour the landmarks</button></div><p class="note">Or tap any vehicle or stop on the map.</p></div>`;
+    panel.innerHTML = `<div><h2>Pick something to ride</h2><div class="start">${has.danfo ? '<button data-go="danfo">Ride a danfo</button>' : ''}<button data-go="blue">Ride the Blue Line</button>${has.ferry ? '<button data-go="ferry">Take a ferry</button>' : '<button data-go="red">Ride the Red Line</button>'}${has.flight ? '<button data-go="flight">Catch a flight</button>' : ''}<button data-go="marks">Tour the landmarks</button></div><p class="note">Or tap any vehicle or stop on the map.</p></div>`;
   } else if (sel.type === 'mark') {
     const L = Landmarks.LIST, m = L[sel.i], n = L.length;
     panel.innerHTML = `<div><button class="x" data-x aria-label="Close">×</button><span class="tag" style="background:#a8452c">Landmark ${sel.i + 1} of ${n}</span><h2>${esc(m.name)}</h2><p>${esc(m.text)}</p><div class="acts"><button data-mark="${(sel.i + n - 1) % n}">Previous</button><button data-mark="${(sel.i + 1) % n}">Next</button></div></div>`;
   } else if (sel.type === 'v') {
     const s = sel.s, f = s.fare;
     panel.innerHTML = `<div><button class="x" data-x aria-label="Close">×</button><span class="tag" style="background:${tint(s)}">${KIND[s.mode][s.kind]}</span><h2>To ${esc(s.head)}</h2>${s.mode === 'train' ? '' : `<p>${esc(s.name)}</p>`}
-      <div class="facts"><span><b id="fs"></b>Est. speed</span><span><b>${(s.len / 1000).toFixed(1)} km</b>Route</span>${f ? `<span><b>₦${nice(f)}</b>Fare in 2022</span>` : ''}</div>
-      <div class="acts"><button data-m="follow">Follow</button><button data-m="cab">${s.mode === 'ferry' ? 'From the bow' : "Driver's view"}</button><button data-m="free">Look around</button></div></div>
-      <ol>${s.prof.map((p, i) => `<li data-i="${i}"><time>${hm(sel.dep + p.a)}</time><i></i><button data-stop="${p.stop}">${esc(stops[p.stop].name)}</button></li>`).join('')}</ol>`;
+      <div class="facts"><span><b id="fs"></b>Est. speed</span>${s.mode === 'flight' ? '<span><b id="fa"></b>Est. height</span>' : `<span><b>${(s.len / 1000).toFixed(1)} km</b>Route</span>`}${f ? `<span><b>₦${nice(f)}</b>Fare in 2022</span>` : ''}</div>
+      <div class="acts"><button data-m="follow">Follow</button><button data-m="cab">${s.mode === 'ferry' ? 'From the bow' : s.mode === 'flight' ? 'Cockpit view' : "Driver's view"}</button><button data-m="free">Look around</button></div></div>
+      <ol>${s.prof.map((p, i) => `<li data-i="${i}"><time>${hm(sel.dep + p.a)}</time><i></i>${stops[p.stop].kind === 4 ? '<span>Leaves the map</span>' : `<button data-stop="${p.stop}">${esc(stops[p.stop].name)}</button>`}</li>`).join('')}</ol>`;
   } else {
     const st = sel.stop, seen = new Set(), rows = [];
     for (const m of stops) if (m === st || (m.name === st.name && Math.hypot(m.x - st.x, m.z - st.z) < 500)) for (const [i, k] of m.at) {
@@ -413,8 +434,8 @@ function drawPanel() {
 let nextLi = -1;
 function live(force) {
   if (!sel || sel.type !== 'v') return; const { s, dep } = sel, el = T - dep;
-  if (el > s.dur || el < 0) { const done = s; say(el < 0 ? 'That trip has not left yet at this time.' : 'Trip finished at ' + s.head + '.'); close(); return done; }
-  const b = $('fs'); if (b) b.textContent = Math.round((Sim.along(s, el + 5) - Sim.along(s, el - 5)) / 10 * 3.6) + ' km/h';
+  if (el > s.dur || el < 0) { const done = s; say(el < 0 ? 'That trip has not left yet at this time.' : (s.mode === 'flight' ? 'This flight has left the map for ' : 'Trip finished at ') + s.head + '.'); close(); return done; }
+  const b = $('fs'); if (b) b.textContent = Math.round((Sim.along(s, el + 5) - Sim.along(s, el - 5)) / 10 * 3.6) + ' km/h'; const fa = $('fa'); if (fa) fa.textContent = nice(Math.round(Sim.height(s, Sim.along(s, el)) / 10) * 10) + ' m';
   const n = s.prof.findIndex(p => p.b >= el); if (n === nextLi && !force) return; nextLi = n;
   panel.querySelectorAll('li').forEach((l, i) => { l.className = i < n ? 'past' : i === n ? 'next' : ''; });
   panel.querySelectorAll('[data-m]').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === mode));
@@ -426,6 +447,7 @@ panel.addEventListener('click', e => {
   else if (d.go === 'blue') rideAny(s => s.mode === 'train' && !s.kind, 'the Blue Line');
   else if (d.go === 'ferry') rideAny(s => s.mode === 'ferry' && s.len > 5000 && s.X[0] > -3000, 'ferries');
   else if (d.go === 'red') rideAny(s => s.mode === 'train' && s.kind, 'the Red Line');
+  else if (d.go === 'flight') rideAny(s => s.mode === 'flight', 'planes');
   else if (d.go === 'marks') openMark(0);
   else if (d.mark) openMark(+d.mark);
   else if (d.m) { mode = d.m; if (mode !== 'cab' && cam.d < 200) cam.d = 400; live(true); }
@@ -470,7 +492,7 @@ const pool = [], box$ = $('labels'); let labs = [];
 function chooseLabels() {
   labs = PLACES.filter(p => p[3] === 1 ? cam.d > 1500 : p[3] === 3 ? cam.d < 22000 && cam.d > 1500 : p[3] === 2 ? cam.d > 9000 : cam.d < 48000 && cam.d > 1500).map(p => ({ t: p[0], x: p[1], z: p[2], c: p[3] === 1 ? 'city' : p[3] >= 2 ? 'sea' : '', p: p[3] === 1 ? 0 : 2 }));
   if (cam.d < 7000 && mode !== 'cab') for (const m of Landmarks.LIST) labs.push({ t: m.name, x: m.x, y: m.y, z: m.z, c: 'rail', p: 1 });
-  if (cam.d < 20000) for (const s of stops) if (s.kind === 2) labs.push({ t: s.name, x: s.x, z: s.z, c: 'rail', p: 1 });
+  if (cam.d < 20000) for (const s of stops) if (s.kind === 2 || s.kind === 3) labs.push({ t: s.name, x: s.x, z: s.z, c: 'rail', p: 1 });
   if (cam.d < 2400 && mode !== 'cab') { const near = stops.filter(s => s.kind < 2 && Math.hypot(s.x - cam.x, s.z - cam.z) < cam.d * .8).sort((a, b) => b.at.length - a.at.length).slice(0, 16); for (const s of near) labs.push({ t: s.name, x: s.x, z: s.z, c: '', p: 3 }); }
   if (mode === 'cab') labs = sel.s.prof.map(p => stops[p.stop]).filter(s => Math.hypot(s.x - sel.x, s.z - sel.z) < 2500).map(s => ({ t: s.name, x: s.x, z: s.z, c: 'rail', p: 1 }));
   labs.sort((a, b) => a.p - b.p);
@@ -506,7 +528,8 @@ function frame(now) {
 async function start(saved) {
   try {
     if (saved?.cam) { Object.assign(cam, saved.cam); T = saved.T; }
-    const data = await load(['services', 'stops', 'water', 'roads', 'buildings', 'city']);
+    const data = await load(['services', 'stops', 'water', 'roads', 'buildings', 'city', 'flights', 'airport']);
+    { const [fs, fr] = data[6], n = data[1].length; data[1].push(...fs); for (const r of fr) { for (let i = 0; i < r.s.length; i += 4) r.s[i] += n; data[0].push(r); } }
     ({ svcs, stops } = Sim.init(data[0], data[1]));
     TILES = data[5]; for (const s of svcs) has[s.mode] = true;
     for (const e of document.querySelectorAll('[data-need]')) e.hidden = !has[e.dataset.need]; for (const e of document.querySelectorAll('[data-without]')) e.hidden = !!has[e.dataset.without];
@@ -515,12 +538,12 @@ async function start(saved) {
     const names = new Map(); for (const s of svcs) { const k = s.mode + s.name; names.has(k) ? names.get(k).push(s) : names.set(k, [s]); }
     index = [...PLACES.filter(p => p[3] !== 2).map(p => ({ t: p[0], c: 'Area', o: 0, f: () => { close(); go({ x: p[1], z: p[2], d: 5500 }); } })), ...Landmarks.LIST.map((m, i) => ({ t: m.name, c: 'Landmark', o: 0, f: () => openMark(i) })),
       ...[...names.values()].map(l => ({ t: l[0].name, c: KIND[l[0].mode][l[0].kind].replace(/^(Blue|Red) Line$/, 'Train'), o: l[0].mode === 'train' ? 0 : 3, f: () => rideAny(s => l.includes(s), l[0].name) })),
-      ...stops.filter(s => s.at.length).map(s => ({ t: s.name, c: ['Stop', 'Jetty', 'Station'][s.kind], o: 1, f: () => openStop(s) }))];
+      ...stops.filter(s => s.at.length && s.kind < 4).map(s => ({ t: s.name, c: ['Stop', 'Jetty', 'Station', 'Airport'][s.kind], o: 1, f: () => openStop(s) }))];
     for (const e of index) e.k = norm(e.t);
     build(data); size(); addEventListener('resize', size); setPlay(playing); drawPanel(); place(); $('load').remove(); requestAnimationFrame(frame);
     self.claude?.hot?.snapshot?.(() => ({ cam: { ...cam }, T }));
   } catch (e) { console.error(e); $('lp').textContent = /WebGL/i.test(e.message) ? 'This map needs WebGL, which this browser has turned off.' : 'The map did not load. Reload the page to try again.'; }
 }
 self.claude?.hot?.ready ? self.claude.hot.ready(start) : start(self.claude?.hot?.data);
-self.eko = { cam, set: t => { T = t; }, get: () => ({ T, mode, sel, counts, city: City.stat(), n: list.length / 4, ms: (() => { const a = performance.now(); for (let i = 0; i < 20; i++) vehicles(); return (performance.now() - a) / 20; })() }), rideAny, close, ride, openMark, svcs: () => svcs };   // for testing in the console
+self.eko = { cam, set: t => { T = t; }, get: () => ({ T, mode, sel, counts, city: City.stat(), n: list.length / 5, ms: (() => { const a = performance.now(); for (let i = 0; i < 20; i++) vehicles(); return (performance.now() - a) / 20; })() }), rideAny, close, ride, openMark, svcs: () => svcs };   // for testing in the console
 }

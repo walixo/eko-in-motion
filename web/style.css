@@ -27,14 +27,14 @@ h1{font:400 34px/1.05 Danfo,"Barlow Condensed",Impact,sans-serif}
 #hits button:hover,.row:hover{background:#ffe9a6}
 #hits small,.row small{margin-left:auto;color:var(--mut);font-size:13px;font-weight:500;flex:none}
 #hits p{padding:12px 14px}
-#layers{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#layers{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px}
 #layers button{padding:5px 4px;line-height:1.15;font-size:13px;background:var(--k);color:var(--p)}
 #layers button b{display:block;font-size:17px;font-variant-numeric:tabular-nums}
-#layers button i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px}
+#layers button i{display:block;width:26px;height:4px;border-radius:2px;margin:1px auto 3px}
 #layers button[aria-pressed=false]{background:#17130c80;color:#ffffffb0}
 #layers button[aria-pressed=false] b{text-decoration:line-through}
 
-#panel{position:fixed;left:16px;width:340px;top:226px;max-height:calc(100% - 226px - 112px);overflow-y:auto;background:var(--p);border-radius:10px;box-shadow:0 8px 24px #17130c44}
+#panel{position:fixed;left:16px;width:340px;top:232px;max-height:calc(100% - 232px - 112px);overflow-y:auto;background:var(--p);border-radius:10px;box-shadow:0 8px 24px #17130c44}
 #panel>div{padding:14px 16px}
 #panel h2{font-size:22px;line-height:1.15;font-weight:700}
 #panel .x{float:right;margin:-6px -8px 0 8px;width:44px;padding:0;background:none;font-size:24px}

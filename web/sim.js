@@ -16,7 +16,7 @@ const Sim = (() => {
       const prof = [], scale = C[n - 1] / r.s[r.s.length - 3];   // simplified line is slightly shorter
       for (let k = 0; k < r.s.length; k += 4) prof.push({ stop: r.s[k], d: r.s[k + 1] * scale, a: r.s[k + 2], b: r.s[k + 3] });
       prof.forEach((q, k) => stops[q.stop].at.push([i, k]));
-      return { i, mode: r.m, kind: r.v, name: r.n, head: r.h, fare: r.f, X, Z, C, n, prof, dur: prof[prof.length - 1].a, len: C[n - 1], runs: r.r, deps: {} };
+      return { i, mode: r.m, kind: r.v, name: r.n, head: r.h, fare: r.f, X, Z, C, n, prof, dur: prof[prof.length - 1].a, len: C[n - 1], runs: r.r, deps: {}, knots: r.k };
     });
     return { svcs, stops };
   }
@@ -60,8 +60,16 @@ const Sim = (() => {
     return null;
   }
 
+  // planes: rows of distance, seconds, height. Looks up column `to` at value v of column `from`
+  function knot(k, from, to, v) {
+    if (v <= k[from]) return k[to];
+    for (let i = 3; i < k.length; i += 3) if (v < k[i + from]) return k[i - 3 + to] + (k[i + to] - k[i - 3 + to]) * (v - k[i - 3 + from]) / (k[i + from] - k[i - 3 + from] || 1);
+    return k[k.length - 3 + to];
+  }
+  const height = (s, d) => s.knots ? knot(s.knots, 0, 2, d) : 0;
   // metres along the line after el seconds
   function along(s, el) {
+    if (s.knots) return knot(s.knots, 1, 0, el);
     const p = s.prof;
     if (el <= p[0].b) return 0;
     for (let k = 1; k < p.length; k++) {
@@ -83,5 +91,5 @@ const Sim = (() => {
     o.x = s.X[l] + dx * e; o.z = s.Z[l] + dz * e; o.dx = dx; o.dz = dz;
     return o;
   }
-  return { init, deps, active, count, next, along, at, wday, DAY };
+  return { init, deps, active, count, next, along, height, at, wday, DAY };
 })();
