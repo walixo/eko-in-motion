@@ -1,6 +1,7 @@
 # Downloads and data that must not be shared. See DATA.md
 work/
 web/local/
+danfo-ferry-local.zip
 
 __pycache__/
 .venv/
