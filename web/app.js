@@ -3,6 +3,8 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const lagosNow = () => Date.now() / 1000 + 3600;
+// phones and other small screens get a lighter city; add ?detail=full or ?detail=light to the address to choose
+const LITE = (q => q ? q === 'light' : Math.min(innerWidth, innerHeight) <= 500 || innerWidth <= 760)(new URLSearchParams(location.search).get('detail'));
 const KIND = { danfo: ['Danfo', 'Danfo', 'Korope minibus', 'Korope minibus', 'LT bus', 'Large bus', 'Molue'], ferry: ['Ferry', 'LagFerry'], train: ['Blue Line', 'Red Line'], flight: ['Air Peace', 'Arik Air', 'Ibom Air', 'Max Air', 'United Nigeria', 'ValueJet', 'British Airways', 'Virgin Atlantic', 'Emirates', 'Qatar Airways', 'Air France', 'KLM', 'Lufthansa', 'Delta', 'United', 'Turkish Airlines', 'Ethiopian', 'Kenya Airways', 'RwandAir', 'South African', 'EgyptAir', 'Royal Air Maroc'] };
 const LAYERS = [
   { id: 'danfo', name: 'Danfos', color: '#ffc20a', has: s => s.mode === 'danfo' && s.kind < 2 },
@@ -50,7 +52,7 @@ const PAL = {                      // land, water, road, minor road, building, s
   night: ['#2a2224', '#0b2f38', '#c08a46', '#6b4a34', '#6d6a78', '#0d171c', '#8fa9ff', '#7d88b5']
 };
 const GROUND = [-19356, -21562, 25992, 14927];   // edges of the satellite picture in metres
-const U = { photo: { value: new THREE.Color('#fff') }, night: { value: 0 }, throwx: { value: 0 }, throwz: { value: 0 }, shade: { value: .3 }, land: { value: new THREE.Color() }, water: { value: new THREE.Color() }, road: { value: new THREE.Color() }, minor: { value: new THREE.Color() }, sky: { value: new THREE.Color() }, k: { value: 1 }, fog: { value: 1e-5 }, time: { value: 0 } };
+const U = { photo: { value: new THREE.Color('#fff') }, night: { value: 0 }, day: { value: 1 }, throwx: { value: 0 }, throwz: { value: 0 }, shade: { value: .3 }, land: { value: new THREE.Color() }, water: { value: new THREE.Color() }, road: { value: new THREE.Color() }, minor: { value: new THREE.Color() }, track: { value: new THREE.Color() }, sky: { value: new THREE.Color() }, k: { value: 1 }, fog: { value: 1e-5 }, time: { value: 0 } };
 const FOGV = 'varying float vd;', FOGF = 'uniform vec3 sky;uniform float fog;varying float vd;vec3 mist(vec3 c){float f=1.-exp(-vd*vd*fog*fog);return mix(c,sky,f);}';
 const DAYLAND = new THREE.Color(PAL.day[0]);
 let sun, hemi, vehMat, inst = {}, routeMesh, stopPts, railPts;
@@ -119,7 +121,7 @@ const MINPX = { van: 5, mini: 4, bus: 6, boat: 9, car: 7, plane: 16 };
 
 function build([, , water, roads, buildings, , , airport]) {
   gl = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, powerPreference: 'high-performance' });
-  gl.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+  gl.setPixelRatio(Math.min(devicePixelRatio || 1, LITE ? 1.6 : 2));
   scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(FOV, 1, 10, 2e5);
   scene.add(sun = new THREE.DirectionalLight('#fff', 2), hemi = new THREE.HemisphereLight('#fff', '#a5563c', 1.6));
   const plain = 'void main(){vec4 p=modelViewMatrix*vec4(position,1.);vd=-p.z;w=position.xz;gl_Position=projectionMatrix*p;}';
@@ -141,9 +143,7 @@ function build([, , water, roads, buildings, , , airport]) {
     for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i), 0, p.getY(i));
     const m = new THREE.Mesh(g, wm); m.renderOrder = 1; m.frustumCulled = false; scene.add(m);
   }
-  const WD = [24, 20, 15, 11, 8], big = [], mid = [], small = [];
-  for (const r of roads) (r[0] < 2 ? big : r[0] < 4 ? mid : small).push({ ...undelta(r, 1), w: WD[r[0]] });
-  scene.add(small.mesh = ribbon(small, U.minor, .5, 2), ribbon(mid, U.minor, 1, 3), ribbon(big, U.road, 1.6, 4)); smallRoads = small.mesh;
+  const WD = [24, 20, 15, 11, 8], net = Roads.build({ roads: roads.map(r => ({ c: r[0], ...undelta(r, 1) })), water: water.flat().map(r => undelta(r)), flat, U, lite: LITE, day: U.day }); scene.add(...net.meshes); smallRoads = net.small; verges = net.verge;
   const strips = k => airport.filter(r => r[0] === k).map(r => ({ ...undelta(r, 1), w: k ? 22 : 55 }));
   scene.add(ribbon(strips(1), U.minor, .5, 3), ribbon(strips(0), U.road, 2, 4)); { const m = ribbon(strips(0).map(l => ({ ...l, w: 1.2 })), { value: new THREE.Color('#fff') }, 0, 5); m.material.uniforms.dash.value = 60; scene.add(m); }
   const seen = {};
@@ -151,7 +151,7 @@ function build([, , water, roads, buildings, , , airport]) {
 
   scene.fog = new THREE.FogExp2('#fff', 1e-5);
   City.init(buildings); Landmarks.build(scene, City.shadow);
-  Trees.init({ uniforms: U, ground: GROUND, sources: { water: water.map(rings => rings.map(r => undelta(r))), clear: Landmarks.CLEAR, lines: [...roads.map(r => ({ ...undelta(r, 1), w: WD[r[0]] + 7 })), ...svcs.filter(s => s.mode === 'danfo' || s.mode === 'train').map(s => ({ X: s.X, Z: s.Z, w: s.mode === 'train' ? 26 : 15 })), ...airport.map(r => ({ ...undelta(r, 1), w: r[0] ? 120 : 420 }))] } });
+  Trees.init({ lite: LITE, uniforms: U, ground: GROUND, sources: { water: water.map(rings => rings.map(r => undelta(r))), clear: Landmarks.CLEAR, lines: [...roads.map(r => ({ ...undelta(r, 1), w: WD[r[0]] + 7 })), ...svcs.filter(s => s.mode === 'danfo' || s.mode === 'train').map(s => ({ X: s.X, Z: s.Z, w: s.mode === 'train' ? 26 : 15 })), ...airport.map(r => ({ ...undelta(r, 1), w: r[0] ? 120 : 420 }))] } });
 
   // vehicles
   vehMat = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -164,7 +164,7 @@ function build([, , water, roads, buildings, , , airport]) {
   const pts = (l, size, far) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(l.flatMap(s => [s.x, .5, s.z]), 3)); const m = new THREE.Points(g, new THREE.PointsMaterial({ map: tex, size: size * gl.getPixelRatio(), sizeAttenuation: false, transparent: true, alphaTest: .4, depthTest: false, fog: false })); m.material.onBeforeCompile = f => { f.vertexShader = f.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\nif(-mvPosition.z>' + far + ')gl_Position=vec4(9.,9.,9.,1.);'); }; m.material.customProgramCacheKey = () => far; m.renderOrder = 8; m.frustumCulled = false; scene.add(m); return m; };
   stopPts = pts(stops.filter(s => s.kind < 2), 10, '4500.'); railPts = pts(stops.filter(s => s.kind === 2 || s.kind === 3), 14, '70000.');
 }
-let smallRoads, cabMeshes = [], railMeshes = [];
+let smallRoads, verges, cabMeshes = [], railMeshes = [];
 
 /* ---------- what the buildings wear ---------- */
 // wi: metres along the wall (x50), wall length (x50), height to the roof (x100), kind of face x256 + a number for this building
@@ -180,13 +180,19 @@ if(kind<7.5){
   vec2 g=vec2(u/L*nb,y/top*nf),c=floor(g),q=fract(g),w=vec2(fwidth(u)*nb/L,fwidth(y)*nf/top)*.6+.002;
   float far=smoothstep(.16,.55,max(w.x,w.y)),on=step(1.5,L)*step(y,top),r=hs(c+vec2(sd*97.,face)),r2=hs(c.yx+vec2(face+3.,sd*61.));
   vec3 base=diffuseColor.rgb;
+  #ifdef LITE
+  base*=.95;
+  #else
   base*=.80+.3*ns(vec2(u*1.3+sd*50.,y*.13))+.1*(ns(vec2(u,y)*2.7)-.5);                         // rain streaks and dust
+  #endif
   vec4 R=kind<.5?vec4(.26,.74,.34,.76):kind<1.5?vec4(.24,.76,.32,.76):kind<2.5?vec4(.05,.95,.34,.84):kind<3.5?vec4(.035,.965,.04,.96):vec4(.18,.82,.74,.88);
   float win=rc(q,R,w)*on,pane=rc(q,R+vec4(.035,-.035,.03,-.03),w)*on*(kind<2.5?1.-bd(q.x,.49,.51,w.x):1.);
   vec3 glass=mix(vec3(.035,.05,.06),vec3(.34,.29,.22),step(.72,r2)*.55*step(kind,2.5)),frame=diffuse*(r<.5&&kind<1.5?vec3(.62):vec3(.13,.1,.08)),d=base;
   if(kind>2.5&&kind<3.5){glass=sd<.35?vec3(.03,.10,.16):sd<.65?vec3(.03,.10,.09):vec3(.10,.07,.045);glass*=.75+.5*r;frame=diffuse*.42;}
   float slab=kind<2.5?bd(q.y,-1.,.045,w.y)*step(.5,c.y):0.;d=mix(d,base*1.16,slab);d*=1.-.28*bd(q.y,-.1,0.,w.y+.02);
+  #ifndef LITE
   if(kind<2.5){d=mix(d,base*1.2,rc(q,vec4(R.x-.05,R.y+.05,R.w,R.w+.05),w)*on);d*=1.-.25*rc(q,vec4(R.x,R.y,R.z-.16,R.z),w+.03)*on;}
+  #endif
   if(kind>.5&&kind<1.5&&mod(c.x+floor(sd*9.),2.)<1.){                                            // balcony cut into the wall
     float hole=rc(q,vec4(.05,.95,.05,.9),w)*on,rail=rc(q,vec4(.05,.95,.05,.36),w)*on,bars=sd<.5?1.:mix(.45,bd(fract(q.x*16.),.0,.3,w.x*12.),1.-far);
     d=mix(d,base*(.30+.18*q.y),hole);pane=rc(q,vec4(.3,.72,.05,.78),w)*on*(1.-rail);win=pane;d=mix(d,base*1.08,rail*bars);
@@ -198,8 +204,10 @@ if(kind<7.5){
   }
   if(door>.5){float s=rc(q,vec4(.33,.67,-.1,.7),w)*on;d=mix(d,diffuse*vec3(.12,.06,.035),s);win=pane=0.;}
   d=mix(d,frame,clamp(win-pane,0.,1.));
+  #ifndef LITE
   if(kind<.5)pane*=1.-.55*bd(fract(q.x*18.),0.,.2,w.x*14.)*(1.-smoothstep(.008,.03,w.x));        // burglar bars
   if(kind<1.5)d=mix(d,diffuse*.55,rc(q,vec4(.78,.95,.14,.27),w)*on*step(.7,r)*step(.5,c.y));      // air conditioners
+  #endif
   float flatPane=(R.y-R.x)*(R.w-R.z)*.85*on;d=mix(d,base*.93,far);pane=mix(pane,flatPane,far);
   d=mix(d,diffuse*glass,pane*.96);
   vec3 V=normalize(cameraPosition-wp),O=reflect(-V,wn);float f=pow(1.-max(dot(wn,V),0.),3.);
@@ -208,7 +216,11 @@ if(kind<7.5){
   d*=.60+.40*smoothstep(0.,3.6,y);if(kind<.5)d*=1.-.38*smoothstep(.8,0.,top-y);                   // dirt at the foot, shade under the eaves
   diffuseColor.rgb=d;
 }else if(kind<8.5){                                                                             // corrugated sheets, rusting
-  float near=1.-smoothstep(.05,.16,fwidth(u)),sheet=hs(vec2(floor(u/.95),sd*91.)),rust=smoothstep(.45,.85,ns(wp.xz*vec2(.6,.5)+sd*40.)*.5+ns(wp.xz*2.1)*.5+(sd-.5)*.35);
+  float near=1.-smoothstep(.05,.16,fwidth(u)),sheet=hs(vec2(floor(u/.95),sd*91.)),rust=0.;
+  #ifndef LITE
+  rust=smoothstep(.45,.85,ns(wp.xz*vec2(.6,.5)+sd*40.)*.5+ns(wp.xz*2.1)*.5+(sd-.5)*.35);
+  #endif
+
   diffuseColor.rgb*=(.86+.2*sheet*(1.-smoothstep(.2,.7,fwidth(u)))+.06)*(1.+.17*sin(u*25.1)*near);
   diffuseColor.rgb=mix(diffuseColor.rgb,diffuse*vec3(.20,.085,.04),rust*.42);
 }else if(kind<9.5){                                                                             // flat concrete with damp patches
@@ -250,7 +262,7 @@ const City = (() => {
 
   function mesh(rows, ox, oz) {
     // each row: height, roof colour (4 bits a channel), then an outline in half metres
-    k = 0; const mixed = [0, 0, 0];
+    k = 0; const mixed = [0, 0, 0], plain = LITE ? 14 : 5;      // small screens: only taller blocks get a wall round the roof
     rows.forEach((r, bi) => {
       const n = (r.length - 2) / 2, v = [], h = r[0], c = r[1]; let x = 0, z = 0;
       for (let i = 0; i < n; i++) { x += r[2 + 2 * i]; z += r[3 + 2 * i]; v.push(new THREE.Vector2(x / 2, z / 2)); }
@@ -263,7 +275,7 @@ const City = (() => {
         e = v.map((p, i) => p.distanceTo(v[(i + 1) % 4])); const s = e[0] + e[2] >= e[1] + e[3] ? 0 : 1, wide = (e[s + 1] + e[(s + 3) % 4]) / 2, bent = Math.min(e[0], e[2]) / Math.max(e[0], e[2]) < .6 || Math.min(e[1], e[3]) / Math.max(e[1], e[3]) < .6;
         if (!bent && wide < 46 && !(h > 6 && j2 < .3)) pitch = { s, wide, long: (e[s] + e[s + 2]) / 2, rise: Math.min(3.4, wide * (A > 900 ? .1 : .2 + j * .09)) };
       }
-      const top = pitch ? Math.max(2.3, h - pitch.rise * .5) : h, rim = pitch || h < 5 ? 0 : h > 30 ? 1.3 : .8;
+      const top = pitch ? Math.max(2.3, h - pitch.rise * .5) : h, rim = pitch || h < plain ? 0 : h > 30 ? 1.3 : .8;
       wh = top * 100; wk = style * 256 + seed; paint(PAINTS[style === GLASS ? 8 : style === SHED ? 3 + id % 6 : id % PAINTS.length], .84 + .16 * j2);
       for (let i = 0; i < n; i++) { const a = v[i], b = v[(i + 1) % n]; wall(a.x, a.y, b.x, b.y, 0, top + rim, sg); }
       if (pitch) {
@@ -278,7 +290,7 @@ const City = (() => {
         wk = (sheet ? SHEET : SLAB) * 256 + seed; paint(tinted(sheet ? SHEETS[id % SHEETS.length] : SLABS[id % SLABS.length], .4), .95);
         for (const [a, b, d] of f) { const A0 = v[a], B0 = v[b], D0 = v[d], s = Math.abs((B0.x - A0.x) * (D0.y - A0.y) - (B0.y - A0.y) * (D0.x - A0.x)) / 2; if (s > most) { most = s; spot = [A0, B0, D0]; } roof([A0.x, h, A0.y, A0.x + 1500], [B0.x, h, B0.y, B0.x + 1500], [D0.x, h, D0.y, D0.x + 1500]); }
         if (rim) { wk = PLAIN * 256 + seed; paint(SLABS[id % SLABS.length], .8); for (let i = 0; i < n; i++) { const a = v[i], b = v[(i + 1) % n]; wall(a.x, a.y, b.x, b.y, h, h + rim, -sg); } }
-        if (!sheet && most > 45) {       // stair head, and the plastic water tank most Lagos blocks keep on the roof
+        if (!LITE && !sheet && most > 45) {       // stair head, and the plastic water tank most Lagos blocks keep on the roof
           const w = Math.min(h > 30 ? 8 : 3.4, Math.sqrt(most) * .42), cx = (spot[0].x + spot[1].x + spot[2].x) / 3, cz = (spot[0].y + spot[1].y + spot[2].y) / 3, L = v[0].distanceTo(v[1]) || 1, ax = (v[1].x - v[0].x) / L, az = (v[1].y - v[0].y) / L, hi = h + (h > 30 ? 4 : 2.5);
           wk = PLAIN * 256 + seed; paint(PAINTS[id % PAINTS.length], .78); crate(cx, cz, ax, az, w, w * .8, h, hi);
           if (h < 45) { paint(j < .6 ? [.018, .02, .022] : j < .8 ? [.03, .09, .22] : [.35, .34, .3]); tank(cx, cz, Math.min(1.15, w * .36), hi, hi + 1.7); }
@@ -289,7 +301,7 @@ const City = (() => {
     const o = new THREE.Group(), m = new THREE.Mesh(g, mat), s = new THREE.Mesh(g, shadow); m.renderOrder = 10; s.renderOrder = 9; o.add(m, s); o.position.set(ox, 0, oz); o.shadow = s; o.geo = g; scene.add(o); return o;
   }
   function init(big) {
-    mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    mat = new THREE.MeshLambertMaterial({ vertexColors: true }); if (LITE) mat.defines = { LITE: 1 };
     mat.onBeforeCompile = f => {           // doors, windows, balconies, shops and rust are decoration: drawn on the faces, some lit after dark
       f.uniforms.night = U.night; f.uniforms.sky = U.sky;
       f.vertexShader = f.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 wall;varying vec3 wp,wn;varying vec4 wi;').replace('#include <fog_vertex>', '#include <fog_vertex>\nwp=(modelMatrix*vec4(position,1.)).xyz;wn=normal;wi=wall;');
@@ -314,7 +326,7 @@ try { t.rows = (await block(t.x >> 2, t.z >> 2)).get(t.x + ',' + t.z); t.state =
   function drop(t) { if (t.obj) { scene.remove(t.obj); t.obj.geo.dispose(); if (t.trees) Trees.clear(t.trees); t.obj = t.trees = t.plant = null; } t.state = 'none'; t.rows = null; }
   // one piece of work a frame keeps the map smooth
   function step(now) {
-    const c = camera.position, near = (W <= 760 ? .6 : 1) * (mode === 'cab' ? 1900 : cam.d < 7500 ? Math.min(3400, 1700 + cam.d * .35) : 0), fx = mode === 'cab' ? c.x : cam.x, fz = mode === 'cab' ? c.z : cam.z;
+    const c = camera.position, near = (LITE ? .55 : 1) * (mode === 'cab' ? 1900 : cam.d < 7500 ? Math.min(3400, 1700 + cam.d * .35) : 0), fx = mode === 'cab' ? c.x : cam.x, fz = mode === 'cab' ? c.z : cam.z;
     for (const t0 = performance.now(); queue.length && performance.now() - t0 < 7;) { const [x, z, rows] = queue.shift(), t = { x, z, state: 'none', bigRows: rows }; tiles.set(x + ',' + z, t); t.big = mesh(rows, x * T, z * T); raise(t.big); }
     let best = null, bd = 1e9, bare = null, pd = 1e9;
     for (const [x, z] of TILES) {
@@ -323,8 +335,8 @@ try { t.rows = (await block(t.x >> 2, t.z >> 2)).get(t.x + ',' + t.z); t.state =
       const want = near && d < near;
       if (want && d < bd && (t.state === 'none' || t.state === 'ready' || (t.state === 'failed' && now > t.retry))) { best = t; bd = d; }
       if (!want && t.state === 'shown' && d > near + 1200) drop(t); if (!want && t.state === 'ready') drop(t);
-      for (const o of [t.big, t.obj]) if (o) { if (o.scale.y < 1) o.scale.y = Math.min(1, .01 + (now - o.born) / 500); o.shadow.visible = U.shade.value > .02 && cam.d < 9000 && d < 5000; }
-      if (t.trees) Trees.show(t.trees, d < (W <= 760 ? 60 : 260) && (mode === 'cab' || cam.d < 1100) ? 0 : d < 700 && cam.d < 2500 ? 1 : 2, U.shade.value > .02 && d < 1600); else if (t.plant && d < pd) { bare = t; pd = d; }
+      for (const o of [t.big, t.obj]) if (o) { if (o.scale.y < 1) o.scale.y = Math.min(1, .01 + (now - o.born) / 500); o.shadow.visible = U.shade.value > .02 && cam.d < (LITE ? 2500 : 9000) && d < (LITE ? 700 : 5000); }
+      if (t.trees) Trees.show(t.trees, LITE ? (d < 60 && cam.d < 900 ? 1 : 2) : d < 260 && (mode === 'cab' || cam.d < 1100) ? 0 : d < 700 && cam.d < 2500 ? 1 : 2, U.shade.value > .02 && d < (LITE ? 200 : 1600)); else if (t.plant && d < pd) { bare = t; pd = d; }
     }
     if (bare && Trees.ready && best?.state !== 'ready') {       // buildings first, then their trees
       const p = bare.plant, done = Trees.work(p.job ||= Trees.plant(bare.x, bare.z, p.rows, p.known)); if (done) { bare.trees = done; bare.plant = null; bare.obj.add(done); }
@@ -342,11 +354,11 @@ function light() {
   const f = h < 12 ? h - up : dn - h;                      // hours into daylight
   const [a, b, u] = f < -.8 ? ['night', 'night', 0] : f < 0 ? ['night', 'dusk', 1 + f / .8] : f < 1.2 ? ['dusk', 'day', f / 1.2] : ['day', 'day', 0];
   const c = PAL[a].map((v, i) => new THREE.Color(v).lerp(new THREE.Color(PAL[b][i]), u));
-  U.land.value.copy(c[0]); U.water.value.copy(c[1]); U.road.value.copy(c[2]); U.minor.value.copy(c[3]); City.mat.color.copy(c[4]); Landmarks.tint(c[4]); Trees.tint(c[4]); U.sky.value.copy(c[5]);
+  U.land.value.copy(c[0]); U.water.value.copy(c[1]); U.road.value.copy(c[2]); U.minor.value.copy(c[3]); U.track.value.copy(c[3]).multiplyScalar(.58); City.mat.color.copy(c[4]); Landmarks.tint(c[4]); Trees.tint(c[4]); U.sky.value.copy(c[5]);
   scene.background = U.sky.value; scene.fog.color.copy(c[5]); sun.color.copy(c[6]); hemi.color.copy(c[7]); hemi.groundColor.copy(c[0]);
   const day = Math.max(0, Math.min(1, (f + .8) / 2)); sun.intensity = .5 + 1.7 * day; hemi.intensity = 1.1 + .9 * day;
   vehMat.emissive.set('#fff').multiplyScalar(.0); vehMat.color.setScalar(1.25 + (1 - day) * 2.2);
-  U.night.value = 1 - day; U.photo.value.copy(new THREE.Color(PAL[a][0])).lerp(new THREE.Color(PAL[b][0]), u); { const n = DAYLAND, p = U.photo.value; p.setRGB(p.r / n.r, p.g / n.g, p.b / n.b); }
+  U.night.value = 1 - day; U.day.value = .28 + .72 * day; U.photo.value.copy(new THREE.Color(PAL[a][0])).lerp(new THREE.Color(PAL[b][0]), u); { const n = DAYLAND, p = U.photo.value; p.setRGB(p.r / n.r, p.g / n.g, p.b / n.b); }
   const a2 = (h - 6.9) / 11.8 * Math.PI; sun.position.set(Math.cos(a2) * 1, Math.max(.35, Math.sin(a2)), .45); U.throwx.value = -sun.position.x / sun.position.y; U.throwz.value = -sun.position.z / sun.position.y; U.shade.value = .42 * Math.max(0, day - .25);
 }
 
@@ -460,7 +472,7 @@ function line(s) {
   }
   const strip = (by, w, color, dash, px = 0, order = 7) => { const m = ribbon([{ ...shift(s, by), w }], { value: new THREE.Color(color) }, px, order); m.material.uniforms.dash.value = dash; scene.add(m); return m; };
   routeMesh = strip(0, 1.6, '#fff', 0, 3);
-  if (s.mode === 'danfo') cabMeshes = [strip(0, .35, '#fff', 9)];
+  if (s.mode === 'danfo') { const m = strip(0, 8, '#fff', 0, 0, 1.4); m.material.uniforms.color = U.track; cabMeshes = [m]; }
   if (s.mode === 'train') cabMeshes = [strip(0, 5, '#6e5a4c', 0), strip(0, 2.6, '#c9bba6', .9, 0, 8), strip(-.72, .12, '#eef3f5', 0, 0, 9), strip(.72, .12, '#eef3f5', 0, 0, 9)];   // ballast, sleepers, rails
 }
 function ride(s, dep) {
@@ -600,7 +612,7 @@ function frame(now) {
     const d = new Date(Math.floor(T / 86400) * 864e5); $('dn').textContent = d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
     if (document.activeElement !== tod || playing) tod.value = T % 86400;
     for (const l of LAYERS) { const b = $('l-' + l.id); b.firstChild.textContent = nice(counts[l.id] || 0); b.setAttribute('aria-pressed', show[l.id]); }
-    smallRoads.visible = cam.d < 30000 || mode === 'cab'; stopPts.visible = cam.d < 2400 && mode !== 'cab'; railPts.visible = cam.d < 45000 && mode !== 'cab';
+    smallRoads.visible = cam.d < 30000 || mode === 'cab'; if (verges) verges.visible = cam.d < 3200 || mode === 'cab'; stopPts.visible = cam.d < 2400 && mode !== 'cab'; railPts.visible = cam.d < 45000 && mode !== 'cab';
   }
   const inCab = mode === 'cab'; if (routeMesh) routeMesh.visible = !inCab; for (const m of cabMeshes) m.visible = inCab; for (const m of railMeshes) m.visible = !inCab;
   vehicles(); place(); City.step(now); gl.render(scene, camera); drawLabels(); requestAnimationFrame(frame);

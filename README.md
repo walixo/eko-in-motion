@@ -24,6 +24,8 @@ python3 -m http.server 8000 --directory web
 
 Then open <http://localhost:8000>. Opening `index.html` directly will not work, because browsers block pages opened that way from reading data files.
 
+Small screens get a lighter city with fewer trees and simpler buildings. To choose yourself, add `?detail=light` or `?detail=full` to the address.
+
 ## Add danfos and ferries on your own computer
 
 This repository includes the Blue and Red Line trains and flights. The danfo survey and ferry feed have no clear licence for sharing, so a script downloads them for you. **Do not commit or publish the result.** [DATA.md](DATA.md) explains why.
@@ -54,6 +56,7 @@ On Windows, use `.venv\Scripts\python` in place of `.venv/bin/python`. Reload th
 | `web/sim.js` | Turns timetables into vehicle positions |
 | `scripts/build_flights.py` | Flight times, typed in from published pages, estimated domestic arrivals, and the paths planes take |
 | `web/landmarks.js` | Landmark models and the tour |
+| `web/roads.js` | Road widths, junctions, surfaces and markings |
 | `web/trees.js` | Tree shapes and where they are planted |
 | `web/*.json`, `web/ground.webp` | Map data, already built |
 | `scripts/` | Rebuild the data from its sources |
@@ -78,6 +81,7 @@ Overture Maps removes old releases. If the map download fails, change `RELEASE` 
 - No BRT or Lagos Bus Services routes: no open route map or timetable was found.
 - Outer areas such as Ikorodu, Badagry, Festac and most of Lekki have no 3D buildings.
 - Most building heights are satellite estimates and run low for towers.
+- Road widths, lanes and markings are invented, and flyovers are drawn flat.
 - Roof shapes, windows, shops and other building details are invented. So is the exact spot and kind of every tree.
 - Landmarks are likenesses. The theatre's tilt, the mosque's proportions and the stadium's height are approximate.
 

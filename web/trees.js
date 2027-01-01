@@ -2,7 +2,7 @@
 // Nothing is planted on buildings, roads, routes, rails, water, the airfield or the hand-made landmarks.
 const Trees = (() => {
   const T = 1500, PX = 500, M = T / PX;              // tile size in metres, mask size in pixels, metres per pixel
-  const MOST = 2600;                                 // trees in one tile
+  let most = 2600;                                   // trees in one tile
   let U, calm, ground, mat, shadeMat, geos, green, state = 'waiting', lines, stop = 0;
   const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   const random = seed => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -149,7 +149,7 @@ const Trees = (() => {
       if (late()) yield;
     }
     for (let i = more.length - 1; i > 0; i--) { const k = Math.floor(rnd() * (i + 1)); [more[i], more[k]] = [more[k], more[i]]; }
-    return out.concat(more).slice(0, MOST);
+    return out.concat(more).slice(0, most);
   }
   function* plant(tx, tz, rows, known) {
     const all = yield* spots(tx, tz, rows, known), rnd = random(tx * 31 + tz * 1009 + 5), by = [[], [], []], at = new THREE.Matrix4(), turn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), pos = new THREE.Vector3(), size = new THREE.Vector3(), tint = new THREE.Color(), group = new THREE.Group();
@@ -171,6 +171,6 @@ const Trees = (() => {
   function show(group, level, shadow) { for (const [m, s] of group.parts) { m.geometry = geos[m.kind][level]; s.geometry = geos[m.kind][Math.max(1, level)]; s.visible = shadow; } }
   const clear = group => { for (const [m, s] of group.parts) { m.dispose(); s.dispose(); } };
 
-  function init(o) { U = o.uniforms; ground = o.ground; sources = o.sources; geos = shapes(); materials(); }
+  function init(o) { U = o.uniforms; ground = o.ground; sources = o.sources; if (o.lite) most = 1000; geos = shapes(); materials(); }
   return { init, picture, noPicture() { state = 'ready'; }, plant, work, show, clear, tint(c) { mat.color.copy(c); }, get ready() { return state === 'ready'; } };
 })();
