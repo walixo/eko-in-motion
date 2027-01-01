@@ -81,7 +81,7 @@ Overture Maps removes old releases. If the map download fails, change `RELEASE` 
 - No BRT or Lagos Bus Services routes: no open route map or timetable was found.
 - Outer areas such as Ikorodu, Badagry, Festac and most of Lekki have no 3D buildings.
 - Most building heights are satellite estimates and run low for towers.
-- Road widths, lanes and markings are invented, and flyovers are drawn flat.
+- Road widths, lanes and markings are invented. So are the heights and piers of bridges over water. Flyovers on land are drawn flat.
 - Roof shapes, windows, shops and other building details are invented. So is the exact spot and kind of every tree.
 - Landmarks are likenesses. The theatre's tilt, the mosque's proportions and the stadium's height are approximate.
 

@@ -63,14 +63,14 @@ function flat(uniforms, vs, fs) {
 // lines with a real width in metres that never get thinner than px pixels
 function ribbon(lines, color, px, order) {
   const pos = [], nor = [], idx = [], run = [];
-  for (const { X, Z, w } of lines) {
+  for (const { X, Z, Y, w } of lines) {
     const n = X.length, base = pos.length / 3;
     let m = 0;
     for (let i = 0; i < n; i++) {
       if (i) m += Math.hypot(X[i] - X[i - 1], Z[i] - Z[i - 1]); run.push(m, m);
       const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1);
       let dx = X[b] - X[a], dz = Z[b] - Z[a]; const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
-      pos.push(X[i], 0, Z[i], X[i], 0, Z[i]); nor.push(-dz, dx, w / 2, dz, -dx, w / 2);
+      const y = Y ? Y[i] : 0; pos.push(X[i], y, Z[i], X[i], y, Z[i]); nor.push(-dz, dx, w / 2, dz, -dx, w / 2);
       if (i) { const q = base + 2 * i; idx.push(q - 2, q - 1, q, q - 1, q + 1, q); }
     }
   }
@@ -81,6 +81,7 @@ function ribbon(lines, color, px, order) {
     'uniform vec3 color;uniform float dash;varying float at;void main(){if(dash>0.&&mod(at,dash)>dash*.4)discard;gl_FragColor=vec4(mist(color),1.);\n#include <colorspace_fragment>\n}'));
   m.renderOrder = order; m.frustumCulled = false; return m;
 }
+const level = (x, z) => Math.max(Landmarks.height(x, z), Roads.height(x, z));      // how high the road or track is
 const undelta = (a, from = 0) => { const X = [], Z = []; let x = 0, z = 0; for (let i = from; i < a.length; i += 2) { x += a[i]; z += a[i + 1]; X.push(x); Z.push(z); } return { X, Z }; };
 
 function box(list) {      // [x0,x1,y0,y1,z0,z1,colour] boxes joined into one shape
@@ -143,11 +144,11 @@ function build([, , water, roads, buildings, , , airport]) {
     for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i), 0, p.getY(i));
     const m = new THREE.Mesh(g, wm); m.renderOrder = 1; m.frustumCulled = false; scene.add(m);
   }
-  const WD = [24, 20, 15, 11, 8], net = Roads.build({ roads: roads.map(r => ({ c: r[0], ...undelta(r, 1) })), water: water.flat().map(r => undelta(r)), flat, U, lite: LITE, day: U.day }); scene.add(...net.meshes); smallRoads = net.small; verges = net.verge;
+  const WD = [24, 20, 15, 11, 8], net = Roads.build({ roads: roads.map(r => ({ c: r[0], ...undelta(r, 1) })), water: water.flat().map(r => undelta(r)), rails: svcs.filter((s, i) => s.mode === 'train' && svcs.findIndex(q => q.name === s.name) === i), calm: Landmarks.away, flat, U, lite: LITE, day: U.day }); scene.add(...net.meshes); smallRoads = net.small; verges = net.verge; bridges = net;
   const strips = k => airport.filter(r => r[0] === k).map(r => ({ ...undelta(r, 1), w: k ? 22 : 55 }));
   scene.add(ribbon(strips(1), U.minor, .5, 3), ribbon(strips(0), U.road, 2, 4)); { const m = ribbon(strips(0).map(l => ({ ...l, w: 1.2 })), { value: new THREE.Color('#fff') }, 0, 5); m.material.uniforms.dash.value = 60; scene.add(m); }
   const seen = {};
-  for (const s of svcs) if (s.mode === 'train' && !seen[s.name]) { seen[s.name] = 1; const l = [{ X: s.X, Z: s.Z, w: 14 }], c = { value: RAIL[s.kind] }; const two = [ribbon(l, { value: new THREE.Color('#fff') }, 5, 5), ribbon([{ ...l[0], w: 8 }], c, 3, 6)]; railMeshes.push(...two); scene.add(...two); }
+  for (const s of svcs) if (s.mode === 'train' && !seen[s.name]) { seen[s.name] = 1; const l = [{ ...Roads.drape(s), w: 14 }], c = { value: RAIL[s.kind] }; const two = [ribbon(l, { value: new THREE.Color('#fff') }, 5, 5), ribbon([{ ...l[0], w: 8 }], c, 3, 6)]; railMeshes.push(...two); scene.add(...two); }
 
   scene.fog = new THREE.FogExp2('#fff', 1e-5);
   City.init(buildings); Landmarks.build(scene, City.shadow);
@@ -164,7 +165,7 @@ function build([, , water, roads, buildings, , , airport]) {
   const pts = (l, size, far) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(l.flatMap(s => [s.x, .5, s.z]), 3)); const m = new THREE.Points(g, new THREE.PointsMaterial({ map: tex, size: size * gl.getPixelRatio(), sizeAttenuation: false, transparent: true, alphaTest: .4, depthTest: false, fog: false })); m.material.onBeforeCompile = f => { f.vertexShader = f.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\nif(-mvPosition.z>' + far + ')gl_Position=vec4(9.,9.,9.,1.);'); }; m.material.customProgramCacheKey = () => far; m.renderOrder = 8; m.frustumCulled = false; scene.add(m); return m; };
   stopPts = pts(stops.filter(s => s.kind < 2), 10, '4500.'); railPts = pts(stops.filter(s => s.kind === 2 || s.kind === 3), 14, '70000.');
 }
-let smallRoads, verges, cabMeshes = [], railMeshes = [];
+let smallRoads, verges, bridges, cabMeshes = [], railMeshes = [];
 
 /* ---------- what the buildings wear ---------- */
 // wi: metres along the wall (x50), wall length (x50), height to the roof (x100), kind of face x256 + a number for this building
@@ -354,7 +355,7 @@ function light() {
   const f = h < 12 ? h - up : dn - h;                      // hours into daylight
   const [a, b, u] = f < -.8 ? ['night', 'night', 0] : f < 0 ? ['night', 'dusk', 1 + f / .8] : f < 1.2 ? ['dusk', 'day', f / 1.2] : ['day', 'day', 0];
   const c = PAL[a].map((v, i) => new THREE.Color(v).lerp(new THREE.Color(PAL[b][i]), u));
-  U.land.value.copy(c[0]); U.water.value.copy(c[1]); U.road.value.copy(c[2]); U.minor.value.copy(c[3]); U.track.value.copy(c[3]).multiplyScalar(.58); City.mat.color.copy(c[4]); Landmarks.tint(c[4]); Trees.tint(c[4]); U.sky.value.copy(c[5]);
+  U.land.value.copy(c[0]); U.water.value.copy(c[1]); U.road.value.copy(c[2]); U.minor.value.copy(c[3]); U.track.value.copy(c[3]).multiplyScalar(.58); City.mat.color.copy(c[4]); Landmarks.tint(c[4]); bridges.tint(c[4]); Trees.tint(c[4]); U.sky.value.copy(c[5]);
   scene.background = U.sky.value; scene.fog.color.copy(c[5]); sun.color.copy(c[6]); hemi.color.copy(c[7]); hemi.groundColor.copy(c[0]);
   const day = Math.max(0, Math.min(1, (f + .8) / 2)); sun.intensity = .5 + 1.7 * day; hemi.intensity = 1.1 + .9 * day;
   vehMat.emissive.set('#fff').multiplyScalar(.0); vehMat.color.setScalar(1.25 + (1 - day) * 2.2);
@@ -382,16 +383,16 @@ function vehicles() {
       counts[lay]++;
       const d = Sim.along(s, T - dep); Sim.at(s, d, o);
       const mine = sel && sel.type === 'v' && sel.s === s && sel.dep === dep;
-      const y = Sim.height(s, d), dc = Math.hypot(o.x - cx, cy - y, o.z - cz), sc = Math.max(1, MINPX[shape] * (mine ? 2 : 1) * dc * k / L);
+      const road = s.mode === 'danfo' || shape === 'car', y = road ? level(o.x, o.z) : Sim.height(s, d), dc = Math.hypot(o.x - cx, cy - y, o.z - cz), sc = Math.max(1, MINPX[shape] * (mine ? 2 : 1) * dc * k / L);
       list.push(s, dep, o.x, o.z, y);
       if (mine) { sel.d = d; sel.x = o.x; sel.y = y; sel.z = o.z; sel.dx = o.dx; sel.dz = o.dz; if (mode === 'cab') return; }
       if (shape === 'plane') put('plane', o.x, o.z, o.dx, o.dz, sc, WHITE, y, s.arr ? (Sim.height(s, d) > 0 ? .04 : 0) : Math.min(.2, (Sim.height(s, d + 150) - Sim.height(s, d - 50)) / 200));
       else if (shape === 'car') {
         const cars = s.kind ? 8 : 4, step = L * sc;
-        for (let c = 0; c < cars; c++) { Sim.at(s, d + (cars / 2 - .5 - c) * step, o2); put('car', o2.x, o2.z, o2.dx, o2.dz, sc, RAIL[s.kind]); }
+        for (let c = 0; c < cars; c++) { Sim.at(s, d + (cars / 2 - .5 - c) * step, o2); const u = level(o2.x, o2.z); put('car', o2.x, o2.z, o2.dx, o2.dz, sc, RAIL[s.kind], u, u && (level(o2.x + o2.dx * 10, o2.z + o2.dz * 10) - level(o2.x - o2.dx * 10, o2.z - o2.dz * 10)) / 20); }
       } else {
         const off = shape === 'boat' ? 6 : 3.6 * Math.min(sc, 4);    // keep right
-        put(shape, o.x - o.dz * off, o.z + o.dx * off, o.dx, o.dz, sc, shape === 'boat' ? FERRY : PAINT[s.kind], shape === 'boat' ? 0 : Landmarks.height(o.x, o.z));
+        put(shape, o.x - o.dz * off, o.z + o.dx * off, o.dx, o.dz, sc, shape === 'boat' ? FERRY : PAINT[s.kind], shape === 'boat' ? 0 : y, y && road ? (level(o.x + o.dx * 5, o.z + o.dz * 5) - level(o.x - o.dx * 5, o.z - o.dz * 5)) / 10 : 0);
       }
     });
   }
@@ -408,7 +409,7 @@ function place() {
     Sim.at(s, sel.d + L, o2); const off = s.mode === 'danfo' ? 3.6 : 0; const px = o2.x - o2.dz * off, pz = o2.z + o2.dx * off;
     Sim.at(s, sel.d + L + 45, o); const tx = o.x - o.dz * off - px, tz = o.z + o.dx * off - pz, want = Math.atan2(tx, tz);
     if (cam.cab == null) cam.cab = want; let e = want - cam.cab; e = Math.atan2(Math.sin(e), Math.cos(e)); cam.cab += e * .08;
-    const y = h + (s.mode === 'danfo' ? Landmarks.height(px, pz) : 0);
+    const y = h + (s.mode === 'danfo' || s.mode === 'train' ? level(px, pz) : 0);
     camera.position.set(px, y, pz); camera.near = .5; camera.far = 40000; camera.updateProjectionMatrix();
     camera.lookAt(px + Math.sin(cam.cab) * 100, y - (s.mode === 'flight' ? 12 : 5), pz + Math.cos(cam.cab) * 100); U.fog.value = scene.fog.density = 1.6e-4 / (1 + (sel.y || 0) / 120);
   } else {
@@ -470,7 +471,7 @@ function line(s) {
     const P = [], q = {}; for (let d = 0; d <= s.len; d += 250) { Sim.at(s, d, q); P.push(q.x, Sim.height(s, d) + 4, q.z); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); routeMesh = new THREE.Line(g, new THREE.LineBasicMaterial({ color: '#ffffff', fog: false })); routeMesh.renderOrder = 11; routeMesh.frustumCulled = false; scene.add(routeMesh); return;
   }
-  const strip = (by, w, color, dash, px = 0, order = 7) => { const m = ribbon([{ ...shift(s, by), w }], { value: new THREE.Color(color) }, px, order); m.material.uniforms.dash.value = dash; scene.add(m); return m; };
+  const strip = (by, w, color, dash, px = 0, order = 7) => { const m = ribbon([{ ...Roads.drape(shift(s, by), level), w }], { value: new THREE.Color(color) }, px, order); m.material.uniforms.dash.value = dash; scene.add(m); return m; };
   routeMesh = strip(0, 1.6, '#fff', 0, 3);
   if (s.mode === 'danfo') { const m = strip(0, 8, '#fff', 0, 0, 1.4); m.material.uniforms.color = U.track; cabMeshes = [m]; }
   if (s.mode === 'train') cabMeshes = [strip(0, 5, '#6e5a4c', 0), strip(0, 2.6, '#c9bba6', .9, 0, 8), strip(-.72, .12, '#eef3f5', 0, 0, 9), strip(.72, .12, '#eef3f5', 0, 0, 9)];   // ballast, sleepers, rails
@@ -612,7 +613,7 @@ function frame(now) {
     const d = new Date(Math.floor(T / 86400) * 864e5); $('dn').textContent = d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
     if (document.activeElement !== tod || playing) tod.value = T % 86400;
     for (const l of LAYERS) { const b = $('l-' + l.id); b.firstChild.textContent = nice(counts[l.id] || 0); b.setAttribute('aria-pressed', show[l.id]); }
-    smallRoads.visible = cam.d < 30000 || mode === 'cab'; if (verges) verges.visible = cam.d < 3200 || mode === 'cab'; stopPts.visible = cam.d < 2400 && mode !== 'cab'; railPts.visible = cam.d < 45000 && mode !== 'cab';
+    smallRoads.visible = cam.d < 30000 || mode === 'cab'; bridges.raise(cam.d < 14000 || mode === 'cab'); if (verges) verges.visible = cam.d < 3200 || mode === 'cab'; stopPts.visible = cam.d < 2400 && mode !== 'cab'; railPts.visible = cam.d < 45000 && mode !== 'cab';
   }
   const inCab = mode === 'cab'; if (routeMesh) routeMesh.visible = !inCab; for (const m of cabMeshes) m.visible = inCab; for (const m of railMeshes) m.visible = !inCab;
   vehicles(); place(); City.step(now); gl.render(scene, camera); drawLabels(); requestAnimationFrame(frame);

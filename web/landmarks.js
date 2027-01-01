@@ -20,6 +20,9 @@ const Landmarks = (() => {
     return along < 0 || along > LEN || Math.abs(dz * UX - dx * UZ) > 14 ? 0 : deck(along / LEN);
   }
 
+  // 0 at the hand-made bridge, 1 well away from it, so the roads on both sides meet it at ground level
+  function away(x, z) { const dx = x - A[0], dz = z - A[1], t = Math.max(0, Math.min(LEN, dx * UX + dz * UZ)), f = Math.min(1, Math.max(0, Math.hypot(dx - UX * t, dz - UZ * t) - 40) / 160); return f * f * (3 - 2 * f); }
+
   const parts = [];
   const add = (g, colour) => { parts.push([g.index ? g.toNonIndexed() : g, new THREE.Color(colour)]); };
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -112,5 +115,5 @@ const Landmarks = (() => {
     const m = new THREE.Mesh(g, mat), s = new THREE.Mesh(g, shadowMat); m.renderOrder = 10; s.renderOrder = 9; m.frustumCulled = s.frustumCulled = false; scene.add(s, m);
   }
   const CLEAR = [[-1162, 2602, 120], [903, 4712, 42], [-2127, 33, 135]];      // ground kept free of trees: x, z, radius
-  return { LIST, CLEAR, build, height, tint: c => mat.color.copy(c).lerp(new THREE.Color('#fff'), .15) };
+  return { LIST, CLEAR, build, height, away, tint: c => mat.color.copy(c).lerp(new THREE.Color('#fff'), .15) };
 })();
