@@ -111,5 +111,6 @@ const Landmarks = (() => {
     mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     const m = new THREE.Mesh(g, mat), s = new THREE.Mesh(g, shadowMat); m.renderOrder = 10; s.renderOrder = 9; m.frustumCulled = s.frustumCulled = false; scene.add(s, m);
   }
-  return { LIST, build, height, tint: c => mat.color.copy(c).lerp(new THREE.Color('#fff'), .15) };
+  const CLEAR = [[-1162, 2602, 120], [903, 4712, 42], [-2127, 33, 135]];      // ground kept free of trees: x, z, radius
+  return { LIST, CLEAR, build, height, tint: c => mat.color.copy(c).lerp(new THREE.Color('#fff'), .15) };
 })();

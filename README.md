@@ -54,6 +54,7 @@ On Windows, use `.venv\Scripts\python` in place of `.venv/bin/python`. Reload th
 | `web/sim.js` | Turns timetables into vehicle positions |
 | `scripts/build_flights.py` | Flight times, typed in from published pages, estimated domestic arrivals, and the paths planes take |
 | `web/landmarks.js` | Landmark models and the tour |
+| `web/trees.js` | Tree shapes and where they are planted |
 | `web/*.json`, `web/ground.webp` | Map data, already built |
 | `scripts/` | Rebuild the data from its sources |
 | `.github/workflows/pages.yml` | Updates the website after each push to `main` |
@@ -77,6 +78,7 @@ Overture Maps removes old releases. If the map download fails, change `RELEASE` 
 - No BRT or Lagos Bus Services routes: no open route map or timetable was found.
 - Outer areas such as Ikorodu, Badagry, Festac and most of Lekki have no 3D buildings.
 - Most building heights are satellite estimates and run low for towers.
+- Roof shapes, windows, shops and other building details are invented. So is the exact spot and kind of every tree.
 - Landmarks are likenesses. The theatre's tilt, the mosque's proportions and the stadium's height are approximate.
 
 Corrections from people who know the city are especially welcome, as are new landmarks. Only add data that you have the right to share, and say where it came from.

@@ -63,7 +63,9 @@
   <p data-without="danfo">Danfos and ferries are left out of this copy because their data has no clear licence for sharing. The project’s README explains how to add them on your own computer.</p>
   <h3>The city</h3>
   <p>Water, roads, rail track and building outlines come from Overture Maps and © OpenStreetMap contributors. The central mainland and islands have about 390,000 buildings. Fewer than 1 in 50 has a mapped height; most use Google's Open Buildings 2.5D estimates from 2023 satellite images, which tend to be low for towers, and those with no estimate are drawn 3.5 m tall.</p>
-  <p>The ground picture and roof colours come from a Copernicus Sentinel-2 image taken on 20 December 2026. It shows 10 metres per pixel, so it blurs up close. Trees stand where that image is strongly green, but each tree's exact spot is invented. Windows, lights and shadows are decoration. Vehicles are drawn bigger than life when you zoom out.</p>
+  <p>The ground picture and roof colours come from a Copernicus Sentinel-2 image taken on 20 December 2026. It shows 10 metres per pixel, so it blurs up close, where some made-up texture is added. Roof colours are a mix of that image and typical Lagos roofing. Vehicles are drawn bigger than life when you zoom out.</p>
+  <p><b>Building details are decoration.</b> Only the outlines and heights come from data. Roof shapes, paint, windows, balconies, doors, shops, water tanks, lights and shadows are invented.</p>
+  <p><b>Trees</b> are thick where the image is green, plus a few scattered in yards. Each tree's exact spot, kind and size is invented.</p>
   <p>Credits: Google Open Buildings 2.5D Temporal (CC BY 4.0). Contains modified Copernicus Sentinel data 2026.</p>
   <h3>Landmarks</h3>
   <p>The National Arts Theatre, Lekki–Ikoyi Link Bridge, Central Mosque and Teslim Balogun Stadium are modelled by hand from map outlines and published descriptions. They are recognisable likenesses, not measured models. Where no height was found, it is a guess.</p>
@@ -74,6 +76,7 @@
 <script src="vendor/three.min.js"></script>
 <script src="sim.js"></script>
 <script src="landmarks.js"></script>
+<script src="trees.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
