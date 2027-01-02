@@ -1,0 +1,16 @@
+version: 1
+
+build:
+  type: dockerfile
+  dockerfile_path: Dockerfile
+
+deploy:
+  port_mappings:
+    - container_port: 8080
+  resource_limits:
+    cpu_cores: 0.5
+    memory_mb: 256
+
+health_check:
+  type: http
+  http_path: /health

@@ -1,0 +1,6 @@
+# Only the website goes into the image. web/local must never be published (see DATA.md).
+*
+!nginx.conf
+!web
+web/local
+**/.DS_Store
